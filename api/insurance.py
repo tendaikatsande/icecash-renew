@@ -24,6 +24,7 @@ Run locally:
     flask --app api.insurance run --port 5000
 """
 
+import hmac
 import os
 import re
 import sys
@@ -83,7 +84,6 @@ class IcecashSession:
     """One ICEcash consumer session: a cookie jar plus what the flow learned."""
 
     def __init__(self, vrn):
-        self.client = Client()
         self.vrn = vrn
         self.masked_mobile = ""
         self.vehicle = vrn
@@ -94,6 +94,12 @@ class IcecashSession:
         self.payment = None
         self.created_at = time.time()
         self.updated_at = self.created_at
+        # Audit trail of the outbound ICEcash requests (already redacted).
+        self.requests = []
+        self.client = Client(on_request=self._record)
+
+    def _record(self, entry):
+        self.requests.append(redact_request(entry))
 
     def touch(self):
         self.updated_at = time.time()
@@ -137,6 +143,66 @@ def _get_session(session_id):
             _SESSIONS.pop(session_id, None)
         return None, ("Session expired. Start again with /api/start.", 410)
     return session, None
+
+
+# ---------------------------------------------------------------------------
+# Request audit trail
+# ---------------------------------------------------------------------------
+# Every outbound call to ICEcash goes through Client._request, which hands the
+# call to IcecashSession._record. Secrets never enter the log:
+#   Verify[OTP]       -> "****"  (the OTP is single-use; still not kept)
+#   Payment[Mobile]   -> "2637*****03" (first 4 + last 2 digits)
+# The log is only readable with the admin token (env ADMIN_TOKEN).
+
+SECRET_FIELDS = {"Verify[OTP]"}
+MOBILE_FIELDS = {"Payment[Mobile]"}
+ADMIN_TOKEN_ENV = "ADMIN_TOKEN"
+
+
+def _mask_mobile(value):
+    digits = re.sub(r"\s+", "", value or "")
+    if len(digits) <= 6:
+        return "*" * len(digits)
+    return digits[:4] + "*" * (len(digits) - 6) + digits[-2:]
+
+
+def redact_request(entry):
+    form = {}
+    for key, value in (entry.get("form") or {}).items():
+        if key in SECRET_FIELDS:
+            form[key] = "****"
+        elif key in MOBILE_FIELDS:
+            form[key] = _mask_mobile(value)
+        else:
+            form[key] = value
+    out = dict(entry)
+    out["form"] = form
+    out["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(entry.get("at", time.time())))
+    return out
+
+
+def _admin_token():
+    return os.environ.get(ADMIN_TOKEN_ENV, "")
+
+
+def _is_admin(req):
+    expected = _admin_token()
+    if not expected:
+        return False
+    supplied = req.headers.get("X-Admin-Token", "")
+    auth = req.headers.get("Authorization", "")
+    if not supplied and auth.lower().startswith("bearer "):
+        supplied = auth[7:].strip()
+    return hmac.compare_digest(supplied, expected)
+
+
+def _require_admin():
+    if not _admin_token():
+        return _fail("Request log is disabled. Set the ADMIN_TOKEN environment variable "
+                     "on the deployment and send it as X-Admin-Token.", 403)
+    if not _is_admin(request):
+        return _fail("Unauthorized.", 401)
+    return None
 
 
 def _ok(session, **extra):
@@ -348,6 +414,46 @@ def quote_items(block):
 # HTTP endpoints
 # ---------------------------------------------------------------------------
 
+@app.get("/api/sessions")
+def api_sessions():
+    """List live sessions (admin only)."""
+    denied = _require_admin()
+    if denied:
+        return denied
+    _prune_sessions()
+    now = time.time()
+    with _SESSIONS_LOCK:
+        items = sorted(_SESSIONS.values(), key=lambda s: s.updated_at, reverse=True)
+    return jsonify({
+        "sessions": [{
+            "sessionId": session_id_of(s),
+            "vrn": s.vrn,
+            "stage": s.stage,
+            "maskedMobile": s.masked_mobile,
+            "requests": len(s.requests),
+            "updatedAgoSeconds": round(now - s.updated_at, 1),
+        } for s in items],
+    })
+
+
+@app.get("/api/session/<session_id>/log")
+def api_session_log(session_id):
+    """The outbound ICEcash requests made for one session (admin only)."""
+    denied = _require_admin()
+    if denied:
+        return denied
+    session, error = _get_session(session_id)
+    if error:
+        return _fail(error[0], error[1])
+    return jsonify({
+        "sessionId": session_id,
+        "vrn": session.vrn,
+        "stage": session.stage,
+        "base": BASE,
+        "requests": session.requests,
+    })
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "service": "icecash-insurance", "base": BASE})
@@ -429,7 +535,7 @@ def not_found(_error):
 @app.after_request
 def _cors(response):
     response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Token, Authorization"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     return response
 

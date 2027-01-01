@@ -126,6 +126,7 @@
     <h4>Endpoints</h4>
     <ul>
       <li><a href="#health">GET /api/health</a></li>
+      <li><a href="#request-log">Request log (admin)</a></li>
       <li><a href="#start">POST /api/start</a></li>
       <li><a href="#verify-otp">POST /api/verify-otp</a></li>
       <li><a href="#quote">POST /api/quote</a></li>
@@ -374,6 +375,41 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
         <tr><td><code>copynpay</code></td><td>No</td></tr>
       </tbody>
     </table>
+
+    <h2 id="request-log">Request log (admin)</h2>
+    <p>Every outbound call the API makes to ICEcash is recorded per session — method, path,
+      form fields, HTTP status, final URL and response size — so you can see exactly what was
+      sent on your behalf. The log is <strong>locked by default</strong>: it needs an
+      <code>ADMIN_TOKEN</code> environment variable on the deployment and that same value in
+      the <code>X-Admin-Token</code> header (or <code>Authorization: Bearer …</code>).</p>
+    <div class="ep">
+      <div class="ep-head"><span class="method get">GET</span> /api/session/&lt;sessionId&gt;/log <span class="tag">admin</span></div>
+      <pre><code>curl https://icecash-renew.vercel.app/api/session/&lt;sessionId&gt;/log \
+  -H "X-Admin-Token: $ADMIN_TOKEN"</code></pre>
+      <pre><code>{
+  "sessionId": "258856d3…",
+  "vrn": "AFW5432",
+  "stage": "payment_submitted",
+  "requests": [
+    { "at": "2027-01-01T08:23:45Z", "method": "POST", "path": "/mobi/insurance/verify-vehicle",
+      "form": { "Verify[VRN]": "AFW5432" }, "status": 200, "bytes": 37, "error": null },
+    { "at": "…", "method": "GET",  "path": "/mobi/insurance/verify-otp", "form": {}, … },
+    { "at": "…", "method": "POST", "path": "/mobi/insurance/verify-otp",
+      "form": { "Verify[OTP]": "****" }, … },
+    { "at": "…", "method": "POST", "path": "/mobi/insurance/confirm-quote",
+      "form": { "Quote[Type]": "3", "Quote[Duration]": "4" }, … },
+    { "at": "…", "method": "POST", "path": "/mobi/insurance/process-payment",
+      "form": { "Payment[PaymentMethod]": "ecocash", "Payment[Mobile]": "0771****03" }, … }
+  ]
+}</code></pre>
+      <p><code>GET /api/sessions</code> (same auth) lists the live sessions with their request counts.
+        In the homepage playground, unlock the <em>Request log</em> tab with the admin token to see
+        the same trail for the session you are using.</p>
+      <p><strong>Redaction:</strong> the OTP is always stored as <code>****</code> and the payment
+        mobile as <code>0771****03</code> (first 4 and last 2 digits). Response bodies are never
+        stored, only their size. Without <code>ADMIN_TOKEN</code> set, the endpoints return
+        <code>403</code>; with a wrong or missing token, <code>401</code>.</p>
+    </div>
 
     <h2 id="local">Run locally</h2>
     <pre><code>pip install flask

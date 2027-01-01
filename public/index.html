@@ -156,6 +156,8 @@
     padding: 4px 9px; outline: none; width: 190px;
   }
   .sess-input:focus { border-color: var(--accent); }
+  .log-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .log-tools[hidden], .tab[hidden] { display: none; }
 
   .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
   .steps li {
@@ -255,6 +257,7 @@
             <button class="tab" data-ep="pay"><span class="m">POST</span>/api/pay</button>
             <button class="tab" data-ep="flow"><span class="m">POST</span>/api/flow</button>
             <button class="tab" data-ep="health"><span class="m">GET</span>/api/health</button>
+            <button class="tab" data-ep="log" hidden><span class="m">GET</span>/api/session/:id/log</button>
           </div>
 
           <div id="fields"></div>
@@ -274,6 +277,11 @@
           </div>
           <pre class="res" id="res">Send a request to see the response here.</pre>
           <div class="curl" id="curl"></div>
+          <div class="log-tools" id="logTools" hidden>
+            <input id="adminToken" type="password" class="sess-input" placeholder="admin token (ADMIN_TOKEN)" autocomplete="off">
+            <button class="btn ghost" id="adminUnlock">Unlock request log</button>
+            <button class="btn ghost" id="adminLock">Lock</button>
+          </div>
         </div>
       </div>
     </div>
@@ -385,7 +393,8 @@
       { name: "duration", label: "duration", type: "select", options: [["4", "4 months"], ["12", "12 months"]], value: "4" },
       { name: "pay", label: "pay", type: "select", options: [["false", "false"], ["true", "true"]], value: "false" }
     ],
-    health: []
+    health: [],
+    log: []
   };
 
   var current = "start";
@@ -487,7 +496,40 @@
     return "curl -X POST " + BASE + path + " \\\n  -H \"Content-Type: application/json\" \\\n  -d '" + JSON.stringify(body) + "'";
   }
 
+  var logTab = tabs.querySelector('.tab[data-ep="log"]');
+  var logTools = document.getElementById("logTools");
+  var adminInput = document.getElementById("adminToken");
+  var adminToken = "";
+  try { adminToken = sessionStorage.getItem("icecash_admin") || ""; } catch (e) {}
+  function applyAdmin() {
+    logTab.hidden = !adminToken;
+    logTools.hidden = !adminToken;
+    adminInput.value = adminToken;
+  }
+  applyAdmin();
+
+  function sendLog() {
+    if (!sessionId) {
+      resEl.textContent = "No session yet — run /api/start first, or paste a session id above.";
+      return;
+    }
+    var path = "/api/session/" + encodeURIComponent(sessionId) + "/log";
+    curlEl.textContent = "curl -H \"X-Admin-Token: ****\" " + BASE + path;
+    resEl.textContent = "Loading…";
+    codePill.textContent = "…";
+    codePill.className = "code-pill";
+    fetch(BASE + path, { headers: { "X-Admin-Token": adminToken } })
+      .then(function (r) { return r.text().then(function (txt) {
+        var data; try { data = JSON.parse(txt); } catch (e) { data = txt; }
+        resEl.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+        codePill.textContent = String(r.status);
+        codePill.className = "code-pill " + (r.ok ? "ok" : "err");
+      }); })
+      .catch(function (err) { resEl.textContent = "Request failed: " + err.message; });
+  }
+
   function send() {
+    if (current === "log") return sendLog();
     var method = current === "health" ? "GET" : "POST";
     var path = "/api/" + current;
     var body = current === "health" ? null : payload();
@@ -538,6 +580,34 @@
   });
 
   document.getElementById("send").addEventListener("click", send);
+  document.getElementById("adminUnlock").addEventListener("click", function () {
+    adminToken = adminInput.value.trim();
+    try {
+      if (adminToken) sessionStorage.setItem("icecash_admin", adminToken);
+      else sessionStorage.removeItem("icecash_admin");
+    } catch (e) {}
+    applyAdmin();
+    if (adminToken) {
+      current = "log";
+      Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (t) {
+        t.classList.toggle("on", t === logTab);
+      });
+      renderFields();
+      sendLog();
+    }
+  });
+  document.getElementById("adminLock").addEventListener("click", function () {
+    adminToken = "";
+    try { sessionStorage.removeItem("icecash_admin"); } catch (e) {}
+    applyAdmin();
+    if (current === "log") {
+      current = "start";
+      tabs.querySelector('.tab[data-ep="start"]').classList.add("on");
+      logTab.classList.remove("on");
+      renderFields();
+      resEl.textContent = "Request log locked.";
+    }
+  });
   document.getElementById("reset").addEventListener("click", function () {
     setSession("");
     resEl.textContent = "Session cleared.";

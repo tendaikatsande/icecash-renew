@@ -21,6 +21,7 @@ import argparse
 import http.cookiejar
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -45,22 +46,47 @@ TAG_RE = re.compile(r"<[^>]+>")
 class Client:
     """One persistent session (cookie jar) across the whole flow."""
 
-    def __init__(self, base=BASE):
+    def __init__(self, base=BASE, on_request=None):
         self.base = base.rstrip("/")
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(self.jar)
         )
+        # Optional hook called after every request with a dict describing it
+        # (used by the API to keep a per-session audit trail).
+        self.on_request = on_request
 
     def _request(self, method, path, data=None):
         url = self.base + path
         body = urllib.parse.urlencode(data).encode() if data is not None else None
         req = urllib.request.Request(url, data=body, headers=HEADERS, method=method)
+        started = time.time()
+        status = 0
+        error = None
         try:
             with self.opener.open(req, timeout=30) as resp:
-                return resp.geturl(), resp.read().decode("utf-8", "replace")
+                status = resp.status
+                final_url, html = resp.geturl(), resp.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
-            return e.geturl(), e.read().decode("utf-8", "replace")
+            status = e.code
+            final_url, html = e.geturl(), e.read().decode("utf-8", "replace")
+        except Exception as exc:
+            error = "%s: %s" % (type(exc).__name__, exc)
+            final_url, html = url, ""
+        if self.on_request:
+            self.on_request({
+                "at": started,
+                "method": method,
+                "path": path,
+                "form": dict(data or {}),
+                "status": status,
+                "finalUrl": final_url,
+                "bytes": len(html),
+                "error": error,
+            })
+        if error:
+            raise RuntimeError(error)
+        return final_url, html
 
     def get(self, path):
         return self._request("GET", path)

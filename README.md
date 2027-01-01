@@ -17,6 +17,8 @@ Docs: **https://icecash-renew.vercel.app/docs**
 | `POST` | `/api/quote` | `{sessionId, type, duration}` | `quote {items, total, otherCharges}` |
 | `POST` | `/api/pay` | `{sessionId, method, mobile}` | `payment {method, message}` |
 | `POST` | `/api/flow` | `{vrn, otp, type, duration, …}` | Whole flow in one call |
+| `GET` | `/api/session/<id>/log` | — (admin) | Outbound ICEcash requests for a session |
+| `GET` | `/api/sessions` | — (admin) | Live sessions and request counts |
 
 `type` is 1–5 (1 insurance, 2 insurance + licensing, 3 + ZBC, 4 licensing, 5 licensing + ZBC)
 and `duration` is 4–12 months. `method` is `ecocash`, `icecash`, `onemoney` or `copynpay`.
@@ -74,6 +76,19 @@ curl http://localhost:5000/api/health
 ```bash
 vercel --prod
 ```
+
+## Request log (admin)
+
+Each session records the outbound ICEcash calls (method, path, form, status, response size)
+with secrets redacted: `Verify[OTP]` -> `****`, `Payment[Mobile]` -> `0771****03`.
+Set `ADMIN_TOKEN` on the deployment, then:
+
+```bash
+curl https://icecash-renew.vercel.app/api/session/<sessionId>/log -H "X-Admin-Token: $ADMIN_TOKEN"
+curl https://icecash-renew.vercel.app/api/sessions -H "X-Admin-Token: $ADMIN_TOKEN"
+```
+
+The homepage playground has a **Request log** tab that appears once you unlock it with the token.
 
 ## Notes
 
