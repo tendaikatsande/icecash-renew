@@ -6,231 +6,335 @@
 <title>ICEcash Insurance API</title>
 <style>
   :root {
-    --bg: #0b1220;
-    --panel: #111a2e;
-    --panel-2: #16203a;
-    --line: #22304d;
-    --text: #e6edf7;
-    --muted: #93a4c3;
-    --accent: #4f8cff;
-    --accent-2: #22c55e;
-    --warn: #f59e0b;
-    --code: #0d1526;
+    --bg: #080d18;
+    --panel: #0f1729;
+    --panel-2: #141e35;
+    --line: #1f2c48;
+    --text: #e8eef9;
+    --muted: #8b9ab8;
+    --accent: #5b8cff;
+    --accent-2: #34d399;
+    --warn: #fbbf24;
+    --code: #0a1222;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: radial-gradient(1200px 600px at 80% -10%, #1b2a4a 0%, var(--bg) 55%);
+    background: var(--bg);
     color: var(--text);
     line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
   }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 
-  header { padding: 28px 0 0; }
-  nav { display: flex; align-items: center; gap: 18px; font-size: 14px; }
-  nav .brand { font-weight: 700; letter-spacing: .02em; margin-right: auto; }
-  nav .brand span { color: var(--accent); }
-
-  .hero { padding: 72px 0 40px; }
-  .pill {
-    display: inline-block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--accent-2); border: 1px solid rgba(34,197,94,.35); background: rgba(34,197,94,.08);
-    padding: 4px 10px; border-radius: 999px; margin-bottom: 18px;
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(8,13,24,.82); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(31,44,72,.7);
   }
-  h1 { font-size: 44px; line-height: 1.12; margin: 0 0 16px; letter-spacing: -.02em; }
-  h1 em { font-style: normal; color: var(--accent); }
-  .lead { font-size: 18px; color: var(--muted); max-width: 640px; margin: 0 0 28px; }
-  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  nav { display: flex; align-items: center; gap: 22px; padding: 14px 0; font-size: 14px; }
+  .brand { font-weight: 700; letter-spacing: .02em; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 0 4px rgba(52,211,153,.15); }
+  nav a { color: var(--muted); }
+  nav a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { position: relative; padding: 84px 0 56px; overflow: hidden; }
+  .hero::before {
+    content: ""; position: absolute; inset: -40% -10% auto -10%; height: 620px;
+    background:
+      radial-gradient(600px 300px at 18% 30%, rgba(91,140,255,.22), transparent 70%),
+      radial-gradient(500px 260px at 82% 10%, rgba(52,211,153,.14), transparent 70%);
+    pointer-events: none;
+  }
+  .hero > * { position: relative; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--accent-2);
+    border: 1px solid rgba(52,211,153,.35); background: rgba(52,211,153,.08);
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 22px;
+  }
+  .badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2); display: block; }
+  h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 18px; max-width: 15ch; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, #7aa7ff, #34d399); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 18px; color: var(--muted); max-width: 60ch; margin: 0 0 30px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
   .btn {
-    display: inline-block; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 15px;
+    display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 11px;
+    font-weight: 600; font-size: 15px; border: 1px solid transparent; cursor: pointer;
+    font-family: inherit; transition: transform .12s ease, background .12s ease, border-color .12s ease;
   }
+  .btn:active { transform: translateY(1px); }
   .btn.primary { background: var(--accent); color: #fff; }
-  .btn.primary:hover { background: #3f7bf0; text-decoration: none; }
-  .btn.ghost { border: 1px solid var(--line); color: var(--text); }
+  .btn.primary:hover { background: #4a7bf0; text-decoration: none; }
+  .btn.ghost { border-color: var(--line); color: var(--text); background: rgba(255,255,255,.02); }
   .btn.ghost:hover { border-color: var(--accent); text-decoration: none; }
 
-  .endpoint {
-    margin-top: 28px; background: var(--code); border: 1px solid var(--line); border-radius: 12px;
-    padding: 14px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  }
-  .method { color: var(--accent-2); font-weight: 700; }
-  .copy {
-    margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--muted);
-    border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer;
-  }
-  .copy:hover { color: var(--text); border-color: var(--accent); }
+  .statrow { display: flex; gap: 34px; flex-wrap: wrap; margin-top: 46px; padding-top: 26px; border-top: 1px solid var(--line); }
+  .stat { min-width: 120px; }
+  .stat b { display: block; font-size: 22px; letter-spacing: -.02em; }
+  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
 
-  section { padding: 44px 0; }
-  h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.01em; }
-  .sub { color: var(--muted); margin: 0 0 22px; }
+  section { padding: 58px 0; }
+  .eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; font-weight: 700; }
+  h2 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; max-width: 62ch; }
 
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 16px; padding: 22px;
+    transition: border-color .15s ease, transform .15s ease;
   }
-  .card h3 { margin: 0 0 8px; font-size: 16px; }
+  .card:hover { border-color: #2b3d63; transform: translateY(-2px); }
+  .card .ico {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: rgba(91,140,255,.12); border: 1px solid rgba(91,140,255,.25); margin-bottom: 14px;
+    font-size: 16px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
   .card p { margin: 0; color: var(--muted); font-size: 14px; }
-  .card .num {
-    width: 28px; height: 28px; border-radius: 8px; background: var(--panel-2); color: var(--accent);
-    display: grid; place-items: center; font-weight: 700; font-size: 13px; margin-bottom: 12px;
-    border: 1px solid var(--line);
-  }
 
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-  td code, p code, li code { color: #cfe0ff; }
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13px;
-  }
-  pre {
-    background: var(--code); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
-    overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 12px 0 0;
-  }
-  pre code { background: none; border: 0; padding: 0; color: #d7e3f7; }
+  .playground { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .pg-top { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .pg-top .label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 4px; }
+  .base { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--code); }
+  .pg-body { display: grid; grid-template-columns: 1fr 1fr; min-height: 380px; }
+  .pg-left, .pg-right { padding: 18px; }
+  .pg-left { border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+  .pg-right { background: var(--code); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
-  .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
-  .steps li { position: relative; padding: 0 0 22px 46px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    border-radius: 9px; padding: 7px 10px; cursor: pointer;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: #fff; border-color: var(--accent); background: rgba(91,140,255,.14); }
+  .tab .m { color: var(--accent-2); font-weight: 700; margin-right: 4px; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+  .field input, .field select {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
+    background: var(--code); color: var(--text); border: 1px solid var(--line); border-radius: 9px;
+    padding: 9px 11px; outline: none; width: 100%;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field .hint { font-size: 11px; color: var(--muted); }
+
+  .pg-actions { display: flex; gap: 10px; align-items: center; margin-top: auto; padding-top: 4px; }
+  .pg-actions .btn { padding: 9px 14px; font-size: 14px; }
+  .status { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); }
+
+  .res-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .code-pill { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  .code-pill.ok { color: var(--accent-2); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.08); }
+  .code-pill.err { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.08); }
+  pre.res {
+    margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px;
+    line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: #cfe0ff; flex: 1;
+    overflow: auto; max-height: 320px;
+  }
+  .curl {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px;
+    color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .copy-mini {
+    margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 8px; padding: 3px 9px; font-size: 11px; cursor: pointer; font-family: inherit;
+  }
+  .copy-mini:hover { color: var(--text); border-color: var(--accent); }
+
+  .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .steps li {
+    position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 18px 18px 58px;
+  }
   .steps li::before {
     counter-increment: step; content: counter(step);
-    position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
-    background: var(--panel-2); border: 1px solid var(--line); color: var(--accent);
+    position: absolute; left: 18px; top: 20px; width: 28px; height: 28px; border-radius: 8px;
+    background: rgba(91,140,255,.14); border: 1px solid rgba(91,140,255,.3); color: var(--accent);
     display: grid; place-items: center; font-weight: 700; font-size: 13px;
   }
-  .steps h3 { margin: 4px 0 6px; font-size: 16px; }
-  .steps p { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+  .steps h3 { margin: 0 0 4px; font-size: 15px; }
+  .steps p { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code); border: 1px solid var(--line); border-radius: 6px;
+    padding: 1px 6px; font-size: 12.5px; color: #cfe0ff;
+  }
+  pre.block {
+    background: var(--code); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 14px 0 0; color: #d7e3f7;
+  }
 
   .note {
-    border-left: 3px solid var(--warn); background: rgba(245,158,11,.07); padding: 12px 16px;
-    border-radius: 0 10px 10px 0; color: #f3d9a4; font-size: 14px;
+    border-left: 3px solid var(--warn); background: rgba(251,191,36,.07); padding: 13px 16px;
+    border-radius: 0 10px 10px 0; color: #f6dfa6; font-size: 14px; margin-top: 22px;
   }
   .note strong { color: var(--warn); }
 
-  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 13px; display: flex; gap: 18px; flex-wrap: wrap; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0 44px; color: var(--muted); font-size: 13px; display: flex; gap: 20px; flex-wrap: wrap; }
 
-  @media (max-width: 760px) {
-    .grid { grid-template-columns: 1fr; }
-    h1 { font-size: 34px; }
+  @media (max-width: 820px) {
+    .cards { grid-template-columns: 1fr; }
+    .pg-body { grid-template-columns: 1fr; }
+    .pg-left { border-right: 0; border-bottom: 1px solid var(--line); }
+    .steps { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
-<header class="wrap">
-  <nav>
-    <div class="brand">ICEcash <span>API</span></div>
-    <a href="/docs">Documentation</a>
-    <a href="/api/health">Health</a>
-    <a href="https://github.com/tendaikatsande/icecash-renew" target="_blank" rel="noopener">GitHub</a>
-  </nav>
+<header>
+  <div class="wrap">
+    <nav>
+      <div class="brand"><span class="dot"></span>ICEcash <span style="color:var(--accent)">API</span></div>
+      <a href="#playground">Playground</a>
+      <a href="/docs">Documentation</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="https://github.com/tendaikatsande/icecash-renew" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
 </header>
 
-<main class="wrap">
-  <div class="hero">
-    <span class="pill">Live on Vercel</span>
+<main>
+  <div class="hero wrap">
+    <span class="badge"><i></i> Live on Vercel</span>
     <h1>Motor insurance renewal, <em>as an API</em>.</h1>
     <p class="lead">
       A JSON API around the ICEcash consumer flow: check a vehicle, send and verify the
-      one-time code, fetch a renewal quote, and start the payment — all from one
-      serverless endpoint.
+      one-time code, fetch a renewal quote, and start the payment — from one serverless
+      endpoint.
     </p>
     <div class="cta">
-      <a class="btn primary" href="/docs">Read the docs</a>
-      <a class="btn ghost" href="#quickstart">Quickstart</a>
+      <a class="btn primary" href="#playground">Try the playground</a>
+      <a class="btn ghost" href="/docs">Read the docs</a>
     </div>
 
-    <div class="endpoint">
-      <span class="method">GET</span>
-      <span>https://icecash-renew.vercel.app/api/health</span>
-      <button class="copy" data-copy="https://icecash-renew.vercel.app/api/health">Copy</button>
+    <div class="statrow">
+      <div class="stat"><b>6</b><span>endpoints</span></div>
+      <div class="stat"><b>JSON</b><span>every response</span></div>
+      <div class="stat"><b>15 min</b><span>session ttl</span></div>
+      <div class="stat"><b>ZWG</b><span>quote totals</span></div>
     </div>
   </div>
 
-  <section id="quickstart">
-    <h2>Quickstart</h2>
-    <p class="sub">Four calls, one session. The session id ties the OTP and the quote together.</p>
-    <ol class="steps">
-      <li>
-        <h3>Start — send the OTP</h3>
-        <p><code>POST /api/start</code> with the vehicle registration. Returns a <code>sessionId</code> and the masked mobile the code went to.</p>
-        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/start \
-  -H "Content-Type: application/json" \
-  -d '{"vrn":"AFW5432"}'</code></pre>
-      </li>
-      <li>
-        <h3>Verify the OTP</h3>
-        <p><code>POST /api/verify-otp</code> with the code from the SMS. Returns the vehicle's current details.</p>
-        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
-  -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","otp":"123456"}'</code></pre>
-      </li>
-      <li>
-        <h3>Get the quote</h3>
-        <p><code>POST /api/quote</code> with the renewal type and duration in months. Returns the itemised quote and total.</p>
-        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/quote \
-  -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","type":2,"duration":4}'</code></pre>
-      </li>
-      <li>
-        <h3>Pay</h3>
-        <p><code>POST /api/pay</code> with the wallet method and mobile number. The wallet then asks the phone holder for a PIN.</p>
-        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/pay \
-  -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","method":"ecocash","mobile":"0771234567"}'</code></pre>
-      </li>
-    </ol>
+  <section class="wrap" id="playground">
+    <p class="eyebrow">Playground</p>
+    <h2>Call it from the browser</h2>
+    <p class="sub">Pick an endpoint, fill the fields, send. The session id is kept for you so you can walk the whole flow without copying it around.</p>
+
+    <div class="playground">
+      <div class="pg-top">
+        <span class="label">Base URL</span>
+        <span class="base">https://icecash-renew.vercel.app</span>
+        <button class="copy-mini" data-copy="https://icecash-renew.vercel.app">Copy</button>
+        <span class="status" id="sessState">no session yet</span>
+      </div>
+
+      <div class="pg-body">
+        <div class="pg-left">
+          <div class="tabs" id="tabs">
+            <button class="tab on" data-ep="start"><span class="m">POST</span>/api/start</button>
+            <button class="tab" data-ep="verify-otp"><span class="m">POST</span>/api/verify-otp</button>
+            <button class="tab" data-ep="quote"><span class="m">POST</span>/api/quote</button>
+            <button class="tab" data-ep="pay"><span class="m">POST</span>/api/pay</button>
+            <button class="tab" data-ep="flow"><span class="m">POST</span>/api/flow</button>
+            <button class="tab" data-ep="health"><span class="m">GET</span>/api/health</button>
+          </div>
+
+          <div id="fields"></div>
+
+          <div class="pg-actions">
+            <button class="btn primary" id="send">Send request</button>
+            <button class="btn ghost" id="reset">Reset session</button>
+          </div>
+        </div>
+
+        <div class="pg-right">
+          <div class="res-head">
+            <span>Response</span>
+            <span class="code-pill" id="codePill">—</span>
+            <span class="status" id="timePill"></span>
+            <button class="copy-mini" id="copyRes">Copy JSON</button>
+          </div>
+          <pre class="res" id="res">Send a request to see the response here.</pre>
+          <div class="curl" id="curl"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Real OTPs.</strong> <code>/api/start</code> sends the code to the mobile registered on
+      the vehicle, and the code is single use. Sessions expire after 15 minutes, and a cold
+      serverless instance drops them — if <code>verify-otp</code> returns 404, start again.
+    </div>
   </section>
 
-  <section>
-    <h2>Why it's built this way</h2>
-    <p class="sub">The flow pauses for an OTP, so state has to survive between requests.</p>
-    <div class="grid">
+  <section class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>Built for a flow that pauses</h2>
+    <p class="sub">The OTP step means state has to survive between requests. Everything else follows from that.</p>
+    <div class="cards">
       <div class="card">
-        <div class="num">1</div>
+        <div class="ico">◈</div>
         <h3>Serverless sessions</h3>
         <p>Each session keeps the ICEcash cookie jar and what the flow has learned so far, keyed by a <code>sessionId</code> you send back on every call.</p>
       </div>
       <div class="card">
-        <div class="num">2</div>
+        <div class="ico">▤</div>
         <h3>Clean quote parsing</h3>
-        <p>The quote page is scraped into labelled lines — <code>Insurance Premium</code>, <code>Licence Fee</code>, <code>ZBC Levy</code>, <code>Total Due</code> — with totals and other charges worked out.</p>
+        <p>The quote page is scraped into labelled lines — <code>Insurance Premium</code>, <code>Licence Fee</code>, <code>ZBC Levy</code>, <code>Total Due</code> — with totals derived.</p>
       </div>
       <div class="card">
-        <div class="num">3</div>
-        <h3>Same flow, two runtimes</h3>
+        <div class="ico">⚡</div>
+        <h3>Two runtimes</h3>
         <p>The Python API and the Java prototype (<code>IceCashRenew.java</code>) share the same steps, so you can embed it wherever you need.</p>
       </div>
     </div>
   </section>
 
-  <section>
-    <h2>Endpoints at a glance</h2>
-    <p class="sub">All responses are JSON. Errors are <code>{"error": "..."}</code> with a matching HTTP status.</p>
-    <table>
-      <thead><tr><th>Method</th><th>Path</th><th>Body</th><th>Returns</th></tr></thead>
-      <tbody>
-        <tr><td><span class="method">GET</span></td><td><code>/api/health</code></td><td>—</td><td>Service status</td></tr>
-        <tr><td><span class="method">POST</span></td><td><code>/api/start</code></td><td><code>{vrn}</code></td><td><code>sessionId</code>, <code>maskedMobile</code>, <code>vehicle</code></td></tr>
-        <tr><td><span class="method">POST</span></td><td><code>/api/verify-otp</code></td><td><code>{sessionId, otp}</code></td><td><code>vehicleDetails</code></td></tr>
-        <tr><td><span class="method">POST</span></td><td><code>/api/quote</code></td><td><code>{sessionId, type, duration}</code></td><td><code>quote</code> (items, total)</td></tr>
-        <tr><td><span class="method">POST</span></td><td><code>/api/pay</code></td><td><code>{sessionId, method, mobile}</code></td><td><code>payment</code></td></tr>
-        <tr><td><span class="method">POST</span></td><td><code>/api/flow</code></td><td><code>{vrn, otp, type, duration, …}</code></td><td>Whole flow in one call</td></tr>
-      </tbody>
-    </table>
-  </section>
-
-  <section>
-    <h2>Before you call it</h2>
-    <div class="note">
-      <strong>This is a consumer flow.</strong> It drives the same pages a person would use,
-      so the OTP goes to the mobile number registered on the vehicle and is single-use.
-      Sessions expire after 15 minutes, and a cold serverless instance drops them — if
-      <code>verify-otp</code> returns <code>404</code>, start again with <code>/api/start</code>.
-    </div>
+  <section class="wrap" id="quickstart">
+    <p class="eyebrow">Quickstart</p>
+    <h2>Four calls, one session</h2>
+    <p class="sub">The same steps the playground runs, as curl.</p>
+    <ol class="steps">
+      <li>
+        <h3>Start — send the OTP</h3>
+        <p><code>POST /api/start</code> with the registration. Returns a <code>sessionId</code> and the masked mobile the code went to.</p>
+        <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/start \
+  -H "Content-Type: application/json" \
+  -d '{"vrn":"AFW5432"}'</pre>
+      </li>
+      <li>
+        <h3>Verify the OTP</h3>
+        <p><code>POST /api/verify-otp</code> with the code from the SMS. Returns the vehicle's current details.</p>
+        <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"&lt;id&gt;","otp":"123456"}'</pre>
+      </li>
+      <li>
+        <h3>Get the quote</h3>
+        <p><code>POST /api/quote</code> with the renewal type and duration in months.</p>
+        <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/quote \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"&lt;id&gt;","type":2,"duration":4}'</pre>
+      </li>
+      <li>
+        <h3>Pay</h3>
+        <p><code>POST /api/pay</code> with the wallet method and mobile number.</p>
+        <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/pay \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"&lt;id&gt;","method":"ecocash","mobile":"0771234567"}'</pre>
+      </li>
+    </ol>
   </section>
 </main>
 
@@ -241,7 +345,192 @@
 </footer>
 
 <script>
-  document.querySelectorAll(".copy").forEach(function (btn) {
+(function () {
+  var BASE = "https://icecash-renew.vercel.app";
+  var sessionId = "";
+
+  var FIELDS = {
+    start: [
+      { name: "vrn", label: "vrn", placeholder: "AFW5432", value: "AFW5432", hint: "Registration as on the registration book" }
+    ],
+    "verify-otp": [
+      { name: "otp", label: "otp", placeholder: "123456", hint: "Code from the SMS" }
+    ],
+    quote: [
+      { name: "type", label: "type", type: "select", options: [
+        ["1", "1 — Insurance"], ["2", "2 — Insurance + Licensing"], ["3", "3 — Insurance + Licensing + ZBC"],
+        ["4", "4 — Licensing"], ["5", "5 — Licensing + ZBC"]
+      ], value: "2" },
+      { name: "duration", label: "duration", type: "select", options: [
+        ["4", "4 months"], ["6", "6 months"], ["12", "12 months"]
+      ], value: "4" }
+    ],
+    pay: [
+      { name: "method", label: "method", type: "select", options: [
+        ["ecocash", "ecocash"], ["icecash", "icecash"], ["onemoney", "onemoney"], ["copynpay", "copynpay"]
+      ], value: "ecocash" },
+      { name: "mobile", label: "mobile", placeholder: "0771234567", value: "", hint: "Required unless method is copynpay" }
+    ],
+    flow: [
+      { name: "vrn", label: "vrn", placeholder: "AFW5432", value: "AFW5432" },
+      { name: "otp", label: "otp", placeholder: "123456" },
+      { name: "type", label: "type", type: "select", options: [["2", "2 — Insurance + Licensing"], ["3", "3 — + ZBC"]], value: "2" },
+      { name: "duration", label: "duration", type: "select", options: [["4", "4 months"], ["12", "12 months"]], value: "4" },
+      { name: "pay", label: "pay", type: "select", options: [["false", "false"], ["true", "true"]], value: "false" }
+    ],
+    health: []
+  };
+
+  var current = "start";
+  var tabs = document.getElementById("tabs");
+  var fieldsEl = document.getElementById("fields");
+  var resEl = document.getElementById("res");
+  var codePill = document.getElementById("codePill");
+  var timePill = document.getElementById("timePill");
+  var curlEl = document.getElementById("curl");
+  var sessState = document.getElementById("sessState");
+
+  function setSession(id) {
+    sessionId = id || "";
+    sessState.textContent = sessionId ? "session " + sessionId.slice(0, 8) + "…" : "no session yet";
+  }
+
+  function renderFields() {
+    var defs = FIELDS[current] || [];
+    fieldsEl.innerHTML = "";
+    if (!defs.length) {
+      var p = document.createElement("p");
+      p.style.cssText = "margin:0;color:var(--muted);font-size:13px";
+      p.textContent = "No inputs — just send it.";
+      fieldsEl.appendChild(p);
+      return;
+    }
+    defs.forEach(function (f) {
+      var wrap = document.createElement("div");
+      wrap.className = "field";
+      var lab = document.createElement("label");
+      lab.textContent = f.label;
+      wrap.appendChild(lab);
+
+      var el;
+      if (f.type === "select") {
+        el = document.createElement("select");
+        f.options.forEach(function (o) {
+          var opt = document.createElement("option");
+          opt.value = o[0];
+          opt.textContent = o[1];
+          el.appendChild(opt);
+        });
+        el.value = f.value || f.options[0][0];
+      } else {
+        el = document.createElement("input");
+        el.type = "text";
+        el.placeholder = f.placeholder || "";
+        el.value = f.value || "";
+      }
+      el.dataset.name = f.name;
+      el.id = "f-" + f.name;
+      wrap.appendChild(el);
+
+      if (f.hint) {
+        var h = document.createElement("div");
+        h.className = "hint";
+        h.textContent = f.hint;
+        wrap.appendChild(h);
+      }
+      fieldsEl.appendChild(wrap);
+    });
+  }
+
+  function payload() {
+    var body = {};
+    (FIELDS[current] || []).forEach(function (f) {
+      var el = document.getElementById("f-" + f.name);
+      if (!el) return;
+      var v = el.value;
+      if (v === "") return;
+      if (f.name === "type" || f.name === "duration") v = parseInt(v, 10);
+      if (f.name === "pay") v = v === "true";
+      body[f.name] = v;
+    });
+    if (current !== "start" && current !== "flow" && current !== "health") {
+      body.sessionId = sessionId;
+    }
+    return body;
+  }
+
+  function curlFor(method, path, body) {
+    if (method === "GET") return "curl " + BASE + path;
+    return "curl -X POST " + BASE + path + " \\\n  -H \"Content-Type: application/json\" \\\n  -d '" + JSON.stringify(body) + "'";
+  }
+
+  function send() {
+    var method = current === "health" ? "GET" : "POST";
+    var path = "/api/" + current;
+    var body = current === "health" ? null : payload();
+    curlEl.textContent = curlFor(method, path, body);
+    resEl.textContent = "Sending…";
+    codePill.textContent = "…";
+    codePill.className = "code-pill";
+    timePill.textContent = "";
+
+    var t0 = performance.now();
+    fetch(BASE + path, {
+      method: method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    })
+      .then(function (r) {
+        return r.text().then(function (txt) {
+          var ms = Math.round(performance.now() - t0);
+          var data;
+          try { data = JSON.parse(txt); } catch (e) { data = txt; }
+          resEl.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+          codePill.textContent = String(r.status);
+          codePill.className = "code-pill " + (r.ok ? "ok" : "err");
+          timePill.textContent = ms + " ms";
+          if (data && data.sessionId) setSession(data.sessionId);
+        });
+      })
+      .catch(function (err) {
+        resEl.textContent = "Request failed: " + err.message;
+        codePill.textContent = "ERR";
+        codePill.className = "code-pill err";
+      });
+  }
+
+  tabs.addEventListener("click", function (e) {
+    var b = e.target.closest(".tab");
+    if (!b) return;
+    current = b.dataset.ep;
+    Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (t) {
+      t.classList.toggle("on", t === b);
+    });
+    renderFields();
+    resEl.textContent = "Send a request to see the response here.";
+    codePill.textContent = "—";
+    codePill.className = "code-pill";
+    timePill.textContent = "";
+    curlEl.textContent = "";
+  });
+
+  document.getElementById("send").addEventListener("click", send);
+  document.getElementById("reset").addEventListener("click", function () {
+    setSession("");
+    resEl.textContent = "Session cleared.";
+    codePill.textContent = "—";
+    codePill.className = "code-pill";
+    timePill.textContent = "";
+  });
+  document.getElementById("copyRes").addEventListener("click", function () {
+    navigator.clipboard.writeText(resEl.textContent).then(function () {
+      var b = document.getElementById("copyRes");
+      var old = b.textContent;
+      b.textContent = "Copied";
+      setTimeout(function () { b.textContent = old; }, 1200);
+    });
+  });
+  document.querySelectorAll(".copy-mini[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       navigator.clipboard.writeText(btn.dataset.copy).then(function () {
         var old = btn.textContent;
@@ -250,6 +539,9 @@
       });
     });
   });
+
+  renderFields();
+})();
 </script>
 </body>
 </html>
