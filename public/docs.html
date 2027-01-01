@@ -175,7 +175,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
     <ul>
       <li>A session is kept in memory on the serverless instance and expires <strong>15 minutes</strong> after its last use.</li>
       <li>A cold instance drops sessions. If a later call returns <code>404</code> (“Unknown or expired session”), call <code>/api/start</code> again.</li>
-      <li>The OTP is single-use and time-limited; if <code>verify-otp</code> returns <code>422</code>, start a fresh session for a new code.</li>
+      <li>The OTP is 4 alphanumeric characters, all uppercase (e.g. <code>A1B2</code>). It is single-use and time-limited; if <code>verify-otp</code> returns <code>422</code>, start a fresh session for a new code.</li>
     </ul>
 
     <h2 id="errors">Errors</h2>
@@ -237,16 +237,17 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
       <div class="ep-head"><span class="method">POST</span> /api/verify-otp <span class="tag">needs session</span></div>
       <div class="ep-body">
         <p>Verifies the code. On success the response carries the vehicle's current details from the Request Quote page.</p>
+        <p class="sub">The OTP is 4 alphanumeric characters, all uppercase. A malformed code (not 4 characters) is rejected with <code>422</code> before ICEcash is called.</p>
         <table>
           <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
           <tbody>
             <tr><td><code>sessionId</code></td><td>string</td><td>From <code>/api/start</code></td></tr>
-            <tr><td><code>otp</code></td><td>string</td><td>Code from the SMS (single use)</td></tr>
+            <tr><td><code>otp</code></td><td>string</td><td>4 alphanumeric characters from the SMS, uppercase (e.g. <code>A1B2</code>). Lowercase is accepted and converted.</td></tr>
           </tbody>
         </table>
         <pre><code>curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
   -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","otp":"123456"}'</code></pre>
+  -d '{"sessionId":"&lt;id&gt;","otp":"A1B2"}'</code></pre>
         <pre><code>{
   "sessionId": "…",
   "stage": "quoted_ready",
@@ -336,7 +337,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
           <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
           <tbody>
             <tr><td><code>vrn</code></td><td>string</td><td>Registration number</td></tr>
-            <tr><td><code>otp</code></td><td>string</td><td>Code (you must obtain it yourself)</td></tr>
+            <tr><td><code>otp</code></td><td>string</td><td>4 alphanumeric characters, uppercase (you must obtain it yourself)</td></tr>
             <tr><td><code>type</code></td><td>int</td><td>1–5</td></tr>
             <tr><td><code>duration</code></td><td>int</td><td>4–12</td></tr>
             <tr><td><code>pay</code></td><td>bool</td><td>Optional — include the payment step</td></tr>
@@ -346,7 +347,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
         </table>
         <pre><code>curl -X POST https://icecash-renew.vercel.app/api/flow \
   -H "Content-Type: application/json" \
-  -d '{"vrn":"AFW5432","otp":"123456","type":2,"duration":4,"pay":true,"method":"ecocash","mobile":"0771234567"}'</code></pre>
+  -d '{"vrn":"AFW5432","otp":"A1B2","type":2,"duration":4,"pay":true,"method":"ecocash","mobile":"0771234567"}'</code></pre>
         <div class="status"><span class="s ok">200</span><span class="s err">400 / 422 / 502 as above</span></div>
       </div>
     </div>

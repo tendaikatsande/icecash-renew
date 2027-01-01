@@ -197,11 +197,21 @@ def step_start(vrn):
     return session
 
 
+OTP_RE = re.compile(r"^[A-Z0-9]{4}$")
+
+
+def normalise_otp(otp):
+    """OTPs are 4 alphanumeric characters, uppercase — accept lowercase input."""
+    return re.sub(r"\s+", "", (otp or "")).upper()
+
+
 def step_verify_otp(session, otp):
     """verify-otp. On success the Request Quote page carries the vehicle details."""
-    otp = (otp or "").strip()
+    otp = normalise_otp(otp)
     if not otp:
         raise FlowError("Enter the OTP from the SMS.")
+    if not OTP_RE.fullmatch(otp):
+        raise FlowError("The OTP is 4 letters or digits, e.g. A1B2.", 422)
     if session.stage not in ("awaiting_otp",):
         raise FlowError("This session is not waiting for an OTP (stage: %s)." % session.stage)
 

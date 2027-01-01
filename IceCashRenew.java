@@ -62,8 +62,8 @@ public class IceCashRenew {
         }
 
         // 3. pause for the human
-        System.out.print("Enter the OTP from the SMS: ");
-        String otp = IN.nextLine().trim();
+        System.out.print("Enter the OTP from the SMS (4 letters/digits, e.g. A1B2): ");
+        String otp = IN.nextLine().trim().toUpperCase();
         if (otp.isEmpty()) {
             System.out.println("No OTP entered.");
             return;

@@ -175,7 +175,7 @@ def main():
         sys.exit(1)
 
     # 3. pause for the human
-    otp = input("Enter the OTP from the SMS: ").strip()
+    otp = input("Enter the OTP from the SMS (4 letters/digits, e.g. A1B2): ").strip().upper()
     if not otp:
         print("No OTP entered.")
         sys.exit(1)

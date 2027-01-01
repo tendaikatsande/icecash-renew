@@ -20,6 +20,7 @@ Docs: **https://icecash-renew.vercel.app/docs**
 
 `type` is 1–5 (1 insurance, 2 insurance + licensing, 3 + ZBC, 4 licensing, 5 licensing + ZBC)
 and `duration` is 4–12 months. `method` is `ecocash`, `icecash`, `onemoney` or `copynpay`.
+The `otp` is 4 alphanumeric characters, all uppercase (e.g. `A1B2`); lowercase input is converted.
 
 ### Quick start
 
@@ -29,7 +30,7 @@ curl -X POST https://icecash-renew.vercel.app/api/start \
 # -> { "sessionId": "…", "maskedMobile": "263XXXXXXX03", "stage": "awaiting_otp" }
 
 curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
-  -H "Content-Type: application/json" -d '{"sessionId":"<id>","otp":"123456"}'
+  -H "Content-Type: application/json" -d '{"sessionId":"<id>","otp":"A1B2"}'
 
 curl -X POST https://icecash-renew.vercel.app/api/quote \
   -H "Content-Type: application/json" -d '{"sessionId":"<id>","type":2,"duration":4}'

@@ -322,10 +322,10 @@
       </li>
       <li>
         <h3>Verify the OTP</h3>
-        <p><code>POST /api/verify-otp</code> with the code from the SMS. Returns the vehicle's current details.</p>
+        <p><code>POST /api/verify-otp</code> with the 4-character uppercase code from the SMS. Returns the vehicle's current details.</p>
         <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
   -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","otp":"123456"}'</pre>
+  -d '{"sessionId":"&lt;id&gt;","otp":"A1B2"}'</pre>
       </li>
       <li>
         <h3>Get the quote</h3>
@@ -361,7 +361,7 @@
       { name: "vrn", label: "vrn", placeholder: "AFW5432", value: "AFW5432", hint: "Registration as on the registration book" }
     ],
     "verify-otp": [
-      { name: "otp", label: "otp", placeholder: "123456", hint: "Code from the SMS" }
+      { name: "otp", label: "otp", placeholder: "A1B2", hint: "4 letters/digits from the SMS, uppercase" }
     ],
     quote: [
       { name: "type", label: "type", type: "select", options: [
@@ -380,7 +380,7 @@
     ],
     flow: [
       { name: "vrn", label: "vrn", placeholder: "AFW5432", value: "AFW5432" },
-      { name: "otp", label: "otp", placeholder: "123456" },
+      { name: "otp", label: "otp", placeholder: "A1B2", hint: "4 letters/digits from the SMS, uppercase" },
       { name: "type", label: "type", type: "select", options: [["2", "2 — Insurance + Licensing"], ["3", "3 — + ZBC"]], value: "2" },
       { name: "duration", label: "duration", type: "select", options: [["4", "4 months"], ["12", "12 months"]], value: "4" },
       { name: "pay", label: "pay", type: "select", options: [["false", "false"], ["true", "true"]], value: "false" }
@@ -448,6 +448,11 @@
       }
       el.dataset.name = f.name;
       el.id = "f-" + f.name;
+      if (f.name === "otp") {
+        el.maxLength = 4;
+        el.autocomplete = "off";
+        el.addEventListener("input", function () { el.value = el.value.toUpperCase(); });
+      }
       wrap.appendChild(el);
 
       if (f.hint) {
