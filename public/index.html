@@ -150,6 +150,12 @@
     border-radius: 8px; padding: 3px 9px; font-size: 11px; cursor: pointer; font-family: inherit;
   }
   .copy-mini:hover { color: var(--text); border-color: var(--accent); }
+  .sess-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px;
+    background: var(--code); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 4px 9px; outline: none; width: 190px;
+  }
+  .sess-input:focus { border-color: var(--accent); }
 
   .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
   .steps li {
@@ -237,6 +243,7 @@
         <span class="base">https://icecash-renew.vercel.app</span>
         <button class="copy-mini" data-copy="https://icecash-renew.vercel.app">Copy</button>
         <span class="status" id="sessState">no session yet</span>
+        <input id="sessInput" class="sess-input" placeholder="paste a session id" autocomplete="off">
       </div>
 
       <div class="pg-body">
@@ -389,11 +396,22 @@
   var timePill = document.getElementById("timePill");
   var curlEl = document.getElementById("curl");
   var sessState = document.getElementById("sessState");
+  var sessInput = document.getElementById("sessInput");
 
   function setSession(id) {
     sessionId = id || "";
+    sessInput.value = sessionId;
     sessState.textContent = sessionId ? "session " + sessionId.slice(0, 8) + "…" : "no session yet";
+    try {
+      if (sessionId) sessionStorage.setItem("icecash_session", sessionId);
+      else sessionStorage.removeItem("icecash_session");
+    } catch (e) {}
   }
+
+  sessInput.addEventListener("input", function () {
+    sessionId = sessInput.value.trim();
+    sessState.textContent = sessionId ? "session " + sessionId.slice(0, 8) + "…" : "no session yet";
+  });
 
   function renderFields() {
     var defs = FIELDS[current] || [];
@@ -454,7 +472,7 @@
       body[f.name] = v;
     });
     if (current !== "start" && current !== "flow" && current !== "health") {
-      body.sessionId = sessionId;
+      if (sessionId) body.sessionId = sessionId;
     }
     return body;
   }
@@ -539,6 +557,11 @@
       });
     });
   });
+
+  try {
+    var saved = sessionStorage.getItem("icecash_session");
+    if (saved) setSession(saved);
+  } catch (e) {}
 
   renderFields();
 })();
