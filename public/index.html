@@ -218,7 +218,7 @@
     <h1>Motor insurance renewal, <em>as an API</em>.</h1>
     <p class="lead">
       A JSON API around the ICEcash consumer flow: check a vehicle, send and verify the
-      one-time code, fetch a renewal quote, and start the payment — from one serverless
+      one-time code, and fetch a renewal quote — from one serverless
       endpoint.
     </p>
     <div class="cta">
@@ -227,7 +227,7 @@
     </div>
 
     <div class="statrow">
-      <div class="stat"><b>6</b><span>endpoints</span></div>
+      <div class="stat"><b>5</b><span>endpoints</span></div>
       <div class="stat"><b>JSON</b><span>every response</span></div>
       <div class="stat"><b>15 min</b><span>session ttl</span></div>
       <div class="stat"><b>ZWG</b><span>quote totals</span></div>
@@ -246,6 +246,7 @@
         <button class="copy-mini" data-copy="https://icecash-renew.vercel.app">Copy</button>
         <span class="status" id="sessState">no session yet</span>
         <input id="sessInput" class="sess-input" placeholder="paste a session id" autocomplete="off">
+        <input id="apiKey" type="password" class="sess-input" placeholder="API key" aria-label="API key" autocomplete="off">
       </div>
 
       <div class="pg-body">
@@ -254,7 +255,6 @@
             <button class="tab on" data-ep="start"><span class="m">POST</span>/api/start</button>
             <button class="tab" data-ep="verify-otp"><span class="m">POST</span>/api/verify-otp</button>
             <button class="tab" data-ep="quote"><span class="m">POST</span>/api/quote</button>
-            <button class="tab" data-ep="pay"><span class="m">POST</span>/api/pay</button>
             <button class="tab" data-ep="flow"><span class="m">POST</span>/api/flow</button>
             <button class="tab" data-ep="health"><span class="m">GET</span>/api/health</button>
             <button class="tab" data-ep="log" hidden><span class="m">GET</span>/api/session/:id/log</button>
@@ -290,6 +290,7 @@
       <strong>Real OTPs.</strong> <code>/api/start</code> sends the code to the mobile registered on
       the vehicle, and the code is single use. Sessions expire after 15 minutes, and a cold
       serverless instance drops them — if <code>verify-otp</code> returns 404, start again.
+      <strong>API key.</strong> The page needs it for every call except <code>/api/health</code>, and forgets it when you leave.
     </div>
   </section>
 
@@ -318,13 +319,14 @@
 
   <section class="wrap" id="quickstart">
     <p class="eyebrow">Quickstart</p>
-    <h2>Four calls, one session</h2>
+    <h2>Three calls, one session</h2>
     <p class="sub">The same steps the playground runs, as curl.</p>
     <ol class="steps">
       <li>
         <h3>Start — send the OTP</h3>
         <p><code>POST /api/start</code> with the registration. Returns a <code>sessionId</code> and the masked mobile the code went to.</p>
         <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/start \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"vrn":"AFW5432"}'</pre>
       </li>
@@ -332,6 +334,7 @@
         <h3>Verify the OTP</h3>
         <p><code>POST /api/verify-otp</code> with the 4-character uppercase code from the SMS. Returns the vehicle's current details.</p>
         <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"sessionId":"&lt;id&gt;","otp":"A1B2"}'</pre>
       </li>
@@ -339,15 +342,9 @@
         <h3>Get the quote</h3>
         <p><code>POST /api/quote</code> with the renewal type and duration in months.</p>
         <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/quote \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"sessionId":"&lt;id&gt;","type":2,"duration":4}'</pre>
-      </li>
-      <li>
-        <h3>Pay</h3>
-        <p><code>POST /api/pay</code> with the wallet method and mobile number.</p>
-        <pre class="block">curl -X POST https://icecash-renew.vercel.app/api/pay \
-  -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","method":"ecocash","mobile":"0771234567"}'</pre>
       </li>
     </ol>
   </section>
@@ -380,18 +377,11 @@
         ["4", "4 months"], ["6", "6 months"], ["12", "12 months"]
       ], value: "4" }
     ],
-    pay: [
-      { name: "method", label: "method", type: "select", options: [
-        ["ecocash", "ecocash"], ["icecash", "icecash"], ["onemoney", "onemoney"], ["copynpay", "copynpay"]
-      ], value: "ecocash" },
-      { name: "mobile", label: "mobile", placeholder: "0771234567", value: "", hint: "Required unless method is copynpay" }
-    ],
     flow: [
       { name: "vrn", label: "vrn", placeholder: "AFW5432", value: "AFW5432" },
       { name: "otp", label: "otp", placeholder: "A1B2", hint: "4 letters/digits from the SMS, uppercase" },
       { name: "type", label: "type", type: "select", options: [["2", "2 — Insurance + Licensing"], ["3", "3 — + ZBC"]], value: "2" },
-      { name: "duration", label: "duration", type: "select", options: [["4", "4 months"], ["12", "12 months"]], value: "4" },
-      { name: "pay", label: "pay", type: "select", options: [["false", "false"], ["true", "true"]], value: "false" }
+      { name: "duration", label: "duration", type: "select", options: [["4", "4 months"], ["12", "12 months"]], value: "4" }
     ],
     health: [],
     log: []
@@ -406,6 +396,7 @@
   var curlEl = document.getElementById("curl");
   var sessState = document.getElementById("sessState");
   var sessInput = document.getElementById("sessInput");
+  var apiKey = document.getElementById("apiKey");
 
   function setSession(id) {
     sessionId = id || "";
@@ -482,7 +473,6 @@
       var v = el.value;
       if (v === "") return;
       if (f.name === "type" || f.name === "duration") v = parseInt(v, 10);
-      if (f.name === "pay") v = v === "true";
       body[f.name] = v;
     });
     if (current !== "start" && current !== "flow" && current !== "health") {
@@ -493,7 +483,7 @@
 
   function curlFor(method, path, body) {
     if (method === "GET") return "curl " + BASE + path;
-    return "curl -X POST " + BASE + path + " \\\n  -H \"Content-Type: application/json\" \\\n  -d '" + JSON.stringify(body) + "'";
+    return "curl -X POST " + BASE + path + " \\\n  -H \"X-Api-Key: $API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '" + JSON.stringify(body) + "'";
   }
 
   var logTab = tabs.querySelector('.tab[data-ep="log"]');
@@ -542,7 +532,7 @@
     var t0 = performance.now();
     fetch(BASE + path, {
       method: method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: body ? { "Content-Type": "application/json", "X-Api-Key": apiKey.value.trim() } : undefined,
       body: body ? JSON.stringify(body) : undefined
     })
       .then(function (r) {
