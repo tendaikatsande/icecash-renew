@@ -25,6 +25,10 @@
       "dest": "/public/docs.html"
     },
     {
+      "src": "/docs.html",
+      "dest": "/public/docs.html"
+    },
+    {
       "src": "/",
       "dest": "/public/index.html"
     }
