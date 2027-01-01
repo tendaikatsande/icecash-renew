@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation — ICEcash Insurance API</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #111a2e;
+    --panel-2: #16203a;
+    --line: #22304d;
+    --text: #e6edf7;
+    --muted: #93a4c3;
+    --accent: #4f8cff;
+    --accent-2: #22c55e;
+    --warn: #f59e0b;
+    --code: #0d1526;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header {
+    position: sticky; top: 0; z-index: 10; background: rgba(11,18,32,.9);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  .hwrap { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 18px; font-size: 14px; }
+  .brand { font-weight: 700; margin-right: auto; }
+  .brand span { color: var(--accent); }
+  .base { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+
+  .layout { max-width: 1180px; margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: 210px 1fr; gap: 40px; }
+  aside { position: sticky; top: 76px; align-self: start; padding: 28px 0; font-size: 14px; }
+  aside h4 { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 10px; }
+  aside ul { list-style: none; margin: 0 0 22px; padding: 0; }
+  aside li { margin: 0 0 4px; }
+  aside a { color: var(--muted); display: block; padding: 4px 0; }
+  aside a:hover { color: var(--text); text-decoration: none; }
+
+  main { padding: 28px 0 60px; min-width: 0; }
+  h1 { font-size: 34px; letter-spacing: -.02em; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 44px 0 6px; letter-spacing: -.01em; padding-top: 8px; }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 0 0 12px; color: #c7d3e6; }
+  .sub { color: var(--muted); }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code); border: 1px solid var(--line); border-radius: 6px;
+    padding: 1px 6px; font-size: 13px; color: #cfe0ff;
+  }
+  pre {
+    background: var(--code); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px; overflow-x: auto; font-size: 13px; line-height: 1.55; margin: 10px 0 18px;
+  }
+  pre code { background: none; border: 0; padding: 0; color: #d7e3f7; }
+
+  .ep {
+    border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+    margin: 18px 0; overflow: hidden;
+  }
+  .ep-head {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px;
+    background: var(--panel-2);
+  }
+  .ep-body { padding: 14px 16px 18px; }
+  .method { color: var(--accent-2); font-weight: 700; }
+  .tag {
+    margin-left: auto; font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  td:first-child { white-space: nowrap; }
+
+  .status { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; }
+  .s { font-size: 12px; border-radius: 999px; padding: 3px 9px; border: 1px solid var(--line); color: var(--muted); }
+  .s.ok { color: var(--accent-2); border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.07); }
+  .s.err { color: var(--warn); border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.07); }
+
+  .note {
+    border-left: 3px solid var(--warn); background: rgba(245,158,11,.07); padding: 12px 16px;
+    border-radius: 0 10px 10px 0; color: #f3d9a4; font-size: 14px; margin: 16px 0;
+  }
+  .note strong { color: var(--warn); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="brand"><a href="/" style="color:inherit">ICEcash <span>API</span></a></div>
+    <span class="base">https://icecash-renew.vercel.app</span>
+    <a href="/">Home</a>
+    <a href="https://github.com/tendaikatsande/icecash-renew" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <h4>Guide</h4>
+    <ul>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#base">Base URL</a></li>
+      <li><a href="#flow">The flow</a></li>
+      <li><a href="#sessions">Sessions</a></li>
+      <li><a href="#errors">Errors</a></li>
+    </ul>
+    <h4>Endpoints</h4>
+    <ul>
+      <li><a href="#health">GET /api/health</a></li>
+      <li><a href="#start">POST /api/start</a></li>
+      <li><a href="#verify-otp">POST /api/verify-otp</a></li>
+      <li><a href="#quote">POST /api/quote</a></li>
+      <li><a href="#pay">POST /api/pay</a></li>
+      <li><a href="#flow-all">POST /api/flow</a></li>
+    </ul>
+    <h4>Reference</h4>
+    <ul>
+      <li><a href="#types">Renewal types</a></li>
+      <li><a href="#methods">Payment methods</a></li>
+      <li><a href="#local">Run locally</a></li>
+    </ul>
+  </aside>
+
+  <main>
+    <h1>Documentation</h1>
+    <p class="sub">Everything you need to call the ICEcash insurance API from a client.</p>
+
+    <h2 id="overview">Overview</h2>
+    <p>
+      The API wraps the ICEcash consumer flow at <code>https://core-api.icecash.mobi/mobi/insurance</code>:
+      check a vehicle registration, send a one-time code to the registered mobile, verify it,
+      fetch a renewal quote, and start the payment. Every response is JSON.
+    </p>
+    <p>
+      The flow is stateful because it pauses for the OTP. <code>/api/start</code> returns a
+      <code>sessionId</code>; send it back on every later call so the server can resume the
+      same ICEcash session (its cookie jar, the vehicle details, the quote).
+    </p>
+
+    <h2 id="base">Base URL</h2>
+    <pre><code>https://icecash-renew.vercel.app</code></pre>
+    <p>All endpoints are under <code>/api/</code> and take <code>Content-Type: application/json</code>.</p>
+
+    <h2 id="flow">The flow</h2>
+    <pre><code>POST /api/start        {vrn}                     -> sessionId, maskedMobile, vehicle
+POST /api/verify-otp   {sessionId, otp}          -> vehicleDetails
+POST /api/quote        {sessionId, type, duration} -> quote {items, total, otherCharges}
+POST /api/pay          {sessionId, method, mobile} -> payment {method, message}</code></pre>
+    <p>
+      The stages are <code>awaiting_otp</code> → <code>quoted_ready</code> →
+      <code>quoted</code> → <code>payment_submitted</code>. Each endpoint checks the stage and
+      returns a <code>400</code> if you call it out of order.
+    </p>
+
+    <h2 id="sessions">Sessions</h2>
+    <ul>
+      <li>A session is kept in memory on the serverless instance and expires <strong>15 minutes</strong> after its last use.</li>
+      <li>A cold instance drops sessions. If a later call returns <code>404</code> (“Unknown or expired session”), call <code>/api/start</code> again.</li>
+      <li>The OTP is single-use and time-limited; if <code>verify-otp</code> returns <code>422</code>, start a fresh session for a new code.</li>
+    </ul>
+
+    <h2 id="errors">Errors</h2>
+    <p>Errors are JSON: <code>{"error": "message"}</code>, sometimes with a <code>detail</code> field carrying a snippet of the ICEcash page.</p>
+    <table>
+      <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><span class="s err">400</span></td><td>Bad input or a step called out of order</td></tr>
+        <tr><td><span class="s err">404</span></td><td>Unknown or expired session — start again</td></tr>
+        <tr><td><span class="s err">410</span></td><td>Session timed out (15 minutes)</td></tr>
+        <tr><td><span class="s err">422</span></td><td>VRN not accepted, or OTP rejected / expired</td></tr>
+        <tr><td><span class="s err">502</span></td><td>Unexpected response from ICEcash</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="health">GET /api/health</h2>
+    <div class="ep">
+      <div class="ep-head"><span class="method">GET</span> /api/health <span class="tag">no auth</span></div>
+      <div class="ep-body">
+        <p>Liveness check. Returns the service name and the ICEcash base it talks to.</p>
+        <pre><code>{
+  "ok": true,
+  "service": "icecash-insurance",
+  "base": "https://core-api.icecash.mobi"
+}</code></pre>
+        <div class="status"><span class="s ok">200</span></div>
+      </div>
+    </div>
+
+    <h2 id="start">POST /api/start</h2>
+    <div class="ep">
+      <div class="ep-head"><span class="method">POST</span> /api/start <span class="tag">sends OTP</span></div>
+      <div class="ep-body">
+        <p>Submits the registration number to ICEcash and requests the OTP. The code goes to the mobile number registered on the vehicle.</p>
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>vrn</code></td><td>string</td><td>Registration as on the registration book, e.g. <code>AFW5432</code>. 3–12 letters/digits, case-insensitive.</td></tr>
+          </tbody>
+        </table>
+        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/start \
+  -H "Content-Type: application/json" \
+  -d '{"vrn":"AFW5432"}'</code></pre>
+        <pre><code>{
+  "sessionId": "55f755e3e0381d2d1fe10bf91b14a555",
+  "vrn": "AFW5432",
+  "stage": "awaiting_otp",
+  "maskedMobile": "263XXXXXXX03",
+  "vehicle": "AFW5432",
+  "vehicleDetails": [],
+  "message": "OTP sent to the registered mobile."
+}</code></pre>
+        <div class="status"><span class="s ok">200</span><span class="s err">400 bad VRN</span><span class="s err">422 VRN not accepted</span><span class="s err">502 OTP not sent</span></div>
+      </div>
+    </div>
+
+    <h2 id="verify-otp">POST /api/verify-otp</h2>
+    <div class="ep">
+      <div class="ep-head"><span class="method">POST</span> /api/verify-otp <span class="tag">needs session</span></div>
+      <div class="ep-body">
+        <p>Verifies the code. On success the response carries the vehicle's current details from the Request Quote page.</p>
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>sessionId</code></td><td>string</td><td>From <code>/api/start</code></td></tr>
+            <tr><td><code>otp</code></td><td>string</td><td>Code from the SMS (single use)</td></tr>
+          </tbody>
+        </table>
+        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"&lt;id&gt;","otp":"123456"}'</code></pre>
+        <pre><code>{
+  "sessionId": "…",
+  "stage": "quoted_ready",
+  "vehicleDetails": [
+    {"label": "Insurance Company", "value": "Econet Insurance Company"},
+    {"label": "Insurance Expiry", "value": "31 Mar 2027"},
+    {"label": "Vehicle Registration", "value": "AFW5432"},
+    {"label": "Make &amp; Model", "value": "MAZDA CX5 SUV"},
+    {"label": "Vehicle Type", "value": "LIGHT MOTOR VEHICLE (1-2300KG)"}
+  ],
+  "message": "OTP verified."
+}</code></pre>
+        <div class="status"><span class="s ok">200</span><span class="s err">400 wrong stage</span><span class="s err">404 unknown session</span><span class="s err">422 OTP rejected</span></div>
+      </div>
+    </div>
+
+    <h2 id="quote">POST /api/quote</h2>
+    <div class="ep">
+      <div class="ep-head"><span class="method">POST</span> /api/quote <span class="tag">needs session</span></div>
+      <div class="ep-body">
+        <p>Confirms the renewal type and duration and returns the itemised quote.</p>
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>sessionId</code></td><td>string</td><td>From <code>/api/start</code></td></tr>
+            <tr><td><code>type</code></td><td>int</td><td>1–5, see <a href="#types">Renewal types</a></td></tr>
+            <tr><td><code>duration</code></td><td>int</td><td>Months, 4–12</td></tr>
+          </tbody>
+        </table>
+        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/quote \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"&lt;id&gt;","type":2,"duration":4}'</code></pre>
+        <pre><code>{
+  "sessionId": "…",
+  "stage": "quoted",
+  "quote": {
+    "type": 2,
+    "duration": 4,
+    "items": [
+      {"label": "Insurance Premium", "amount": "ZWG985.76"},
+      {"label": "Licence Fee", "amount": "ZWG1,120.00"},
+      {"label": "Total Due", "amount": "ZWG2,105.76"}
+    ],
+    "total": 2105.76,
+    "otherCharges": null
+  }
+}</code></pre>
+        <p><code>total</code> is the “Total Due” figure. <code>otherCharges</code> is the gap between the total and the itemised lines when one exists (for example the ZBC levy on type 3), otherwise <code>null</code>.</p>
+        <div class="status"><span class="s ok">200</span><span class="s err">400 bad type/duration or stage</span><span class="s err">404 unknown session</span><span class="s err">502 quote failed</span></div>
+      </div>
+    </div>
+
+    <h2 id="pay">POST /api/pay</h2>
+    <div class="ep">
+      <div class="ep-head"><span class="method">POST</span> /api/pay <span class="tag">needs session</span></div>
+      <div class="ep-body">
+        <p>Starts the payment. The wallet then prompts the phone holder for a PIN; the response carries the message ICEcash returned.</p>
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>sessionId</code></td><td>string</td><td>From <code>/api/start</code></td></tr>
+            <tr><td><code>method</code></td><td>string</td><td><code>ecocash</code>, <code>icecash</code>, <code>onemoney</code>, <code>copynpay</code></td></tr>
+            <tr><td><code>mobile</code></td><td>string</td><td>Wallet number. Required unless <code>method</code> is <code>copynpay</code>.</td></tr>
+          </tbody>
+        </table>
+        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/pay \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"&lt;id&gt;","method":"ecocash","mobile":"0771234567"}'</code></pre>
+        <pre><code>{
+  "sessionId": "…",
+  "stage": "payment_submitted",
+  "payment": {
+    "method": "ecocash",
+    "message": "Payment request sent to 0771234567. Enter your PIN on your phone."
+  }
+}</code></pre>
+        <div class="status"><span class="s ok">200</span><span class="s err">400 bad method / missing mobile / stage</span><span class="s err">404 unknown session</span></div>
+      </div>
+    </div>
+
+    <h2 id="flow-all">POST /api/flow</h2>
+    <div class="ep">
+      <div class="ep-head"><span class="method">POST</span> /api/flow <span class="tag">one call</span></div>
+      <div class="ep-body">
+        <p>Runs the whole sequence in one request. Useful for scripts and tests; it needs the OTP up front.</p>
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>vrn</code></td><td>string</td><td>Registration number</td></tr>
+            <tr><td><code>otp</code></td><td>string</td><td>Code (you must obtain it yourself)</td></tr>
+            <tr><td><code>type</code></td><td>int</td><td>1–5</td></tr>
+            <tr><td><code>duration</code></td><td>int</td><td>4–12</td></tr>
+            <tr><td><code>pay</code></td><td>bool</td><td>Optional — include the payment step</td></tr>
+            <tr><td><code>method</code></td><td>string</td><td>Required if <code>pay</code></td></tr>
+            <tr><td><code>mobile</code></td><td>string</td><td>Required if <code>pay</code> and not <code>copynpay</code></td></tr>
+          </tbody>
+        </table>
+        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/flow \
+  -H "Content-Type: application/json" \
+  -d '{"vrn":"AFW5432","otp":"123456","type":2,"duration":4,"pay":true,"method":"ecocash","mobile":"0771234567"}'</code></pre>
+        <div class="status"><span class="s ok">200</span><span class="s err">400 / 422 / 502 as above</span></div>
+      </div>
+    </div>
+
+    <h2 id="types">Renewal types</h2>
+    <table>
+      <thead><tr><th>Type</th><th>What it covers</th></tr></thead>
+      <tbody>
+        <tr><td><code>1</code></td><td>Insurance</td></tr>
+        <tr><td><code>2</code></td><td>Insurance + Licensing</td></tr>
+        <tr><td><code>3</code></td><td>Insurance + Licensing + ZBC</td></tr>
+        <tr><td><code>4</code></td><td>Licensing</td></tr>
+        <tr><td><code>5</code></td><td>Licensing + ZBC</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="methods">Payment methods</h2>
+    <table>
+      <thead><tr><th>Method</th><th>Mobile required</th></tr></thead>
+      <tbody>
+        <tr><td><code>ecocash</code></td><td>Yes</td></tr>
+        <tr><td><code>icecash</code></td><td>Yes</td></tr>
+        <tr><td><code>onemoney</code></td><td>Yes</td></tr>
+        <tr><td><code>copynpay</code></td><td>No</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="local">Run locally</h2>
+    <pre><code>pip install flask
+flask --app api.insurance run --port 5000
+
+# then
+curl http://localhost:5000/api/health</code></pre>
+    <div class="note">
+      <strong>Note:</strong> the API drives the consumer site, so the OTP is sent to the
+      number registered on the vehicle and is single use. Do not log OTPs or session ids.
+    </div>
+  </main>
+</div>
+</body>
+</html>
