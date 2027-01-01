@@ -412,5 +412,22 @@ def not_found(_error):
     return jsonify({"error": "Not found"}), 404
 
 
+# ---------------------------------------------------------------------------
+# CORS — lets the playground page and other browser clients call the API
+# ---------------------------------------------------------------------------
+
+@app.after_request
+def _cors(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
+
+
+@app.route("/api/<path:_rest>", methods=["OPTIONS"])
+def _options(_rest):
+    return ("", 204)
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=True)
