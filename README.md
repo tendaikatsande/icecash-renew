@@ -18,19 +18,59 @@ Docs: **https://icecash-renew.vercel.app/docs**
 | `POST` | `/api/flow` | `{vrn, otp, type, duration, …}` | Whole flow in one call |
 | `GET` | `/api/session/<id>/log` | — (admin) | Outbound ICEcash requests for a session |
 | `GET` | `/api/sessions` | — (admin) | Live sessions and request counts |
+| `POST` | `/api/auth/register` | `{invite, email, password, name}` | Create account from an invite, sign in |
+| `POST` | `/api/auth/login` | `{email, password}` | Session cookie + bearer token |
+| `POST` | `/api/auth/logout` | — | End the session |
+| `GET` | `/api/auth/me` | — | Current user |
+| `GET` | `/api/auth/invite/<code>` | — | Is this invite usable |
+| `GET/POST` | `/api/admin/users` | — / `{email, password, name, role}` | List / create accounts (admin) |
+| `PATCH` | `/api/admin/users/<id>` | `{status}` or `{role}` | Disable/enable, promote/demote (admin) |
+| `GET/POST` | `/api/admin/invites` | — / `{role, note, days}` | List / create invite codes (admin) |
+| `DELETE` | `/api/admin/invites/<code>` | — | Revoke an invite (admin) |
 
 `type` is 1–5 (1 insurance, 2 insurance + licensing, 3 + ZBC, 4 licensing, 5 licensing + ZBC)
 and `duration` is 4–12 months.
 The `otp` is 4 alphanumeric characters, all uppercase (e.g. `A1B2`); lowercase input is converted.
 
-### API key
+### Accounts, invites and the API key
 
-Set `API_KEY` on the deployment to a long random value, for example from
-`openssl rand -hex 32`, and send it in the `X-Api-Key` header. Every endpoint except
-`/api/health` and the admin ones needs it. Without `API_KEY` on the deployment they answer `503`;
-with a wrong or missing key, `401`. Keep it on a server, never in a web page or an app.
+There are two ways in: a **signed-in account** (people, via `/login`) or the shared
+**`X-Api-Key`** header (servers, the `API_KEY` env var). Every endpoint except `/api/health`
+and `/api/auth/*` needs one of them.
+
+Accounts are **invite-only**. An admin creates a code on `/admin` and shares
+`/login?invite=CODE`; the invitee signs up with email + password (8+ chars) and is signed in.
+Invites are single use and expire (14 days by default). A signed-in user only sees the quote
+sessions they started. Admins (role `admin`) manage users and invites on `/admin`, and see
+every live session and its request log there.
+
+Accounts live in **Turso** (libSQL). Set two environment variables on the deployment:
+
+```
+TURSO_DATABASE_URL   libsql://<db>-<org>.turso.io
+TURSO_AUTH_TOKEN     from `turso db tokens create <db>`
+```
+
+Tables (`users`, `sessions`, `invites`) are created on first use. The first admin is created
+with `db.bootstrap_admin(email, password)` (see `api/db.py`), or with the admin page once one
+exists. Passwords are PBKDF2-SHA256 (600k iterations); only SHA-256 hashes of session tokens
+are stored.
 
 ### Quick start
+
+Signed-in (browser) usage: sign in at `/login`, then run quotes from the playground — it uses
+the session cookie. For scripts, send the token from the login response:
+
+```bash
+TOKEN=$(curl -s -X POST https://icecash-renew.vercel.app/api/auth/login \
+  -H "Content-Type: application/json" -d '{"email":"you@example.com","password":"…"}' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+
+curl -X POST https://icecash-renew.vercel.app/api/start \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"vrn":"AFW5432"}'
+```
+
+Or with the machine key (`X-Api-Key: $API_KEY`):
 
 ```bash
 curl -X POST https://icecash-renew.vercel.app/api/start \
@@ -56,13 +96,18 @@ curl -X POST https://icecash-renew.vercel.app/api/quote \
 ## Project layout
 
 ```
-api/insurance.py      Flask API (Vercel serverless function)
+api/insurance.py      Flask API (Vercel serverless function): quote flow + request log
+api/auth.py           Auth blueprint: register/login/logout/me + admin users & invites
+api/db.py             Turso (libSQL) client, schema, password hashing, sessions, invites
 icecash_renew.py      Shared ICEcash client and HTML parsers (CLI + helpers)
 IceCashRenew.java     Java prototype of the same flow
-public/index.html     Welcome page
+public/index.html     Welcome page + playground (uses the signed-in session)
+public/login.html     Sign in / create account with an invite code
+public/admin.html     Admin: invites, users, live sessions and request logs
 public/docs.html      API documentation
+tests/                Unit tests (no network)
 vercel.json           Vercel build + routes
-requirements.txt      flask
+requirements.txt      flask (standard library only for Turso)
 ```
 
 ## Run locally
@@ -76,6 +121,10 @@ curl http://localhost:5000/api/health
 python -m unittest discover -s tests
 ```
 
+For accounts locally, export `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (from
+`turso db show icecash-renew --url` and `turso db tokens create icecash-renew`). Without
+them only the API key works and the account endpoints answer `503`.
+
 ## Deploy
 
 ```bash
@@ -85,15 +134,15 @@ vercel --prod
 ## Request log (admin)
 
 Each session records the outbound ICEcash calls (method, path, form, status, response size)
-with the OTP redacted: `Verify[OTP]` -> `****`.
-Set `ADMIN_TOKEN` on the deployment, then:
+with the OTP redacted: `Verify[OTP]` -> `****`. It is admin-only: sign in as an admin and
+open `/admin`, or call the API with the session cookie / bearer token / `X-Admin-Token: $ADMIN_TOKEN`:
 
 ```bash
-curl https://icecash-renew.vercel.app/api/session/<sessionId>/log -H "X-Admin-Token: $ADMIN_TOKEN"
-curl https://icecash-renew.vercel.app/api/sessions -H "X-Admin-Token: $ADMIN_TOKEN"
+curl https://icecash-renew.vercel.app/api/session/<sessionId>/log -b cookies.txt
+curl https://icecash-renew.vercel.app/api/sessions -b cookies.txt
 ```
 
-The homepage playground has a **Request log** tab that appears once you unlock it with the token.
+The homepage playground shows a **Request log** tab to signed-in admins.
 
 ## Notes
 

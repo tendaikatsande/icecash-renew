@@ -41,6 +41,10 @@
   .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 0 4px rgba(52,211,153,.15); }
   nav a { color: var(--muted); }
   nav a:hover { color: var(--text); text-decoration: none; }
+  .nav-user { color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 10px; }
+  .nav-user b { color: var(--text); font-weight: 600; }
+  .nav-user button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 4px 9px; cursor: pointer; font: inherit; font-size: 12px; }
+  .nav-user button:hover { color: var(--text); border-color: var(--accent); }
 
   .hero { position: relative; padding: 84px 0 56px; overflow: hidden; }
   .hero::before {
@@ -208,6 +212,8 @@
       <a href="/docs">Documentation</a>
       <a href="#quickstart">Quickstart</a>
       <a href="https://github.com/tendaikatsande/icecash-renew" target="_blank" rel="noopener">GitHub</a>
+      <a href="/admin" id="navAdmin" hidden>Admin</a>
+      <span id="navUser" class="nav-user"></span>
     </nav>
   </div>
 </header>
@@ -246,7 +252,6 @@
         <button class="copy-mini" data-copy="https://icecash-renew.vercel.app">Copy</button>
         <span class="status" id="sessState">no session yet</span>
         <input id="sessInput" class="sess-input" placeholder="paste a session id" autocomplete="off">
-        <input id="apiKey" type="password" class="sess-input" placeholder="API key" aria-label="API key" autocomplete="off">
       </div>
 
       <div class="pg-body">
@@ -278,9 +283,7 @@
           <pre class="res" id="res">Send a request to see the response here.</pre>
           <div class="curl" id="curl"></div>
           <div class="log-tools" id="logTools" hidden>
-            <input id="adminToken" type="password" class="sess-input" placeholder="admin token (ADMIN_TOKEN)" autocomplete="off">
-            <button class="btn ghost" id="adminUnlock">Unlock request log</button>
-            <button class="btn ghost" id="adminLock">Lock</button>
+            <span class="hint" style="font-size:12px;color:var(--muted)">Signed in as admin — the Request log tab shows the ICEcash calls for your session.</span>
           </div>
         </div>
       </div>
@@ -396,7 +399,43 @@
   var curlEl = document.getElementById("curl");
   var sessState = document.getElementById("sessState");
   var sessInput = document.getElementById("sessInput");
-  var apiKey = document.getElementById("apiKey");
+  var me = null; // the signed-in user, if any
+  var navUser = document.getElementById("navUser");
+  var navAdmin = document.getElementById("navAdmin");
+
+  function renderNav() {
+    if (me) {
+      navAdmin.hidden = me.role !== "admin";
+      navUser.innerHTML = "";
+      var who = document.createElement("b");
+      who.textContent = me.email;
+      var out = document.createElement("button");
+      out.textContent = "Sign out";
+      out.addEventListener("click", function () {
+        fetch(BASE + "/api/auth/logout", { method: "POST", credentials: "include" }).then(function () {
+          location.reload();
+        });
+      });
+      navUser.appendChild(who);
+      navUser.appendChild(out);
+    } else {
+      navAdmin.hidden = true;
+      navUser.innerHTML = "";
+      var a = document.createElement("a");
+      a.href = "/login";
+      a.textContent = "Sign in";
+      navUser.appendChild(a);
+    }
+  }
+
+  fetch(BASE + "/api/auth/me", { credentials: "include" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      me = d && d.user ? d.user : null;
+      renderNav();
+      applyAdmin();
+    })
+    .catch(function () { renderNav(); });
 
   function setSession(id) {
     sessionId = id || "";
@@ -482,19 +521,16 @@
   }
 
   function curlFor(method, path, body) {
-    if (method === "GET") return "curl " + BASE + path;
-    return "curl -X POST " + BASE + path + " \\\n  -H \"X-Api-Key: $API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '" + JSON.stringify(body) + "'";
+    if (method === "GET") return "curl -b cookies.txt " + BASE + path;
+    return "curl -X POST -b cookies.txt " + BASE + path + " \\\n  -H \"Content-Type: application/json\" \\\n  -d '" + JSON.stringify(body) + "'";
   }
 
   var logTab = tabs.querySelector('.tab[data-ep="log"]');
   var logTools = document.getElementById("logTools");
-  var adminInput = document.getElementById("adminToken");
-  var adminToken = "";
-  try { adminToken = sessionStorage.getItem("icecash_admin") || ""; } catch (e) {}
   function applyAdmin() {
-    logTab.hidden = !adminToken;
-    logTools.hidden = !adminToken;
-    adminInput.value = adminToken;
+    var isAdmin = !!(me && me.role === "admin");
+    logTab.hidden = !isAdmin;
+    logTools.hidden = !isAdmin;
   }
   applyAdmin();
 
@@ -504,11 +540,11 @@
       return;
     }
     var path = "/api/session/" + encodeURIComponent(sessionId) + "/log";
-    curlEl.textContent = "curl -H \"X-Admin-Token: ****\" " + BASE + path;
+    curlEl.textContent = "curl -b cookies.txt " + BASE + path;
     resEl.textContent = "Loading…";
     codePill.textContent = "…";
     codePill.className = "code-pill";
-    fetch(BASE + path, { headers: { "X-Admin-Token": adminToken } })
+    fetch(BASE + path, { credentials: "include" })
       .then(function (r) { return r.text().then(function (txt) {
         var data; try { data = JSON.parse(txt); } catch (e) { data = txt; }
         resEl.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
@@ -532,7 +568,8 @@
     var t0 = performance.now();
     fetch(BASE + path, {
       method: method,
-      headers: body ? { "Content-Type": "application/json", "X-Api-Key": apiKey.value.trim() } : undefined,
+      credentials: "include",
+      headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined
     })
       .then(function (r) {
@@ -570,34 +607,6 @@
   });
 
   document.getElementById("send").addEventListener("click", send);
-  document.getElementById("adminUnlock").addEventListener("click", function () {
-    adminToken = adminInput.value.trim();
-    try {
-      if (adminToken) sessionStorage.setItem("icecash_admin", adminToken);
-      else sessionStorage.removeItem("icecash_admin");
-    } catch (e) {}
-    applyAdmin();
-    if (adminToken) {
-      current = "log";
-      Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (t) {
-        t.classList.toggle("on", t === logTab);
-      });
-      renderFields();
-      sendLog();
-    }
-  });
-  document.getElementById("adminLock").addEventListener("click", function () {
-    adminToken = "";
-    try { sessionStorage.removeItem("icecash_admin"); } catch (e) {}
-    applyAdmin();
-    if (current === "log") {
-      current = "start";
-      tabs.querySelector('.tab[data-ep="start"]').classList.add("on");
-      logTab.classList.remove("on");
-      renderFields();
-      resEl.textContent = "Request log locked.";
-    }
-  });
   document.getElementById("reset").addEventListener("click", function () {
     setSession("");
     resEl.textContent = "Session cleared.";

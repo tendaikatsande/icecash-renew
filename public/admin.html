@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · ICEcash API</title>
+<style>
+  :root {
+    --bg: #080d18; --panel: #0f1729; --panel-2: #141e35; --line: #1f2c48;
+    --text: #e8eef9; --muted: #8b9ab8; --accent: #5b8cff; --accent-2: #34d399; --code: #0a1222;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { position: sticky; top: 0; z-index: 20; background: rgba(8,13,24,.85); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(31,44,72,.7); }
+  nav { display: flex; align-items: center; gap: 22px; padding: 14px 0; font-size: 14px; }
+  .brand { font-weight: 700; letter-spacing: .02em; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 0 4px rgba(52,211,153,.15); }
+  nav a { color: var(--muted); }
+  nav a:hover { color: var(--text); text-decoration: none; }
+  nav .who { color: var(--muted); font-size: 13px; }
+  nav .who b { color: var(--text); font-weight: 600; }
+  nav button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 4px 9px; cursor: pointer; font: inherit; font-size: 12px; }
+  nav button:hover { color: var(--text); border-color: var(--accent); }
+
+  main { padding: 34px 0 80px; }
+  h1 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; font-size: 14px; }
+  h2 { font-size: 17px; margin: 34px 0 12px; display: flex; align-items: center; gap: 10px; }
+  .count { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  td { padding: 11px 14px; border-bottom: 1px solid rgba(31,44,72,.6); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.admin { color: #fcd34d; border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.08); }
+  .pill.active, .pill.ok { color: #6ee7b7; border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.08); }
+  .pill.disabled, .pill.bad { color: #fca5a5; border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mini { font: inherit; font-size: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.02); color: var(--text); border-radius: 8px; padding: 4px 9px; cursor: pointer; }
+  .mini:hover { border-color: var(--accent); }
+  .mini.danger:hover { border-color: var(--danger); color: #fca5a5; }
+
+  .form-row { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); align-items: end; }
+  .form-row label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .06em; }
+  input, select { width: 100%; font-family: inherit; font-size: 13px; background: var(--code); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+  button.primary { font: inherit; font-weight: 600; font-size: 13px; background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 9px 14px; cursor: pointer; }
+  button.primary:hover { background: #4a7bf0; }
+  .msg { font-size: 13px; padding: 0 14px; }
+  .msg:not(:empty) { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .msg.err { color: #fca5a5; background: rgba(248,113,113,.08); }
+  .msg.ok { color: #6ee7b7; background: rgba(52,211,153,.08); }
+
+  .log { background: var(--code); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 10px; }
+  .log .call { display: grid; grid-template-columns: 92px 60px 1fr auto; gap: 10px; padding: 7px 0; border-bottom: 1px dashed rgba(31,44,72,.8); font-size: 12.5px; align-items: baseline; }
+  .log .call:last-child { border-bottom: 0; }
+  .log .call .m { font-weight: 700; color: var(--accent-2); }
+  .log .call .f { color: var(--muted); grid-column: 2 / -1; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; word-break: break-all; }
+  .empty { padding: 22px 14px; color: var(--muted); font-size: 13.5px; }
+  .gate { text-align: center; padding: 70px 20px; }
+  .gate h1 { margin-bottom: 8px; }
+  .gate p { color: var(--muted); margin: 0 0 20px; }
+  .gate a.btn { display: inline-block; background: var(--accent); color: #fff; padding: 10px 18px; border-radius: 11px; font-weight: 600; font-size: 14px; }
+  .gate a.btn:hover { text-decoration: none; background: #4a7bf0; }
+  .hidden { display: none !important; }
+  @media (max-width: 760px) { .form-row { grid-template-columns: 1fr 1fr; } .log .call { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav>
+      <div class="brand"><span class="dot"></span>ICEcash <span style="color:var(--accent)">API</span></div>
+      <a href="/">Playground</a>
+      <a href="/docs">Docs</a>
+      <span class="who" id="who"></span>
+      <button id="logout" class="hidden">Sign out</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="gate" class="gate hidden">
+    <h1 id="gateTitle">Sign in as an admin</h1>
+    <p id="gateText">This page is for administrators.</p>
+    <a class="btn" href="/login">Sign in</a>
+  </div>
+
+  <div id="app" class="hidden">
+    <h1>Admin</h1>
+    <p class="sub">Accounts, invites, and what the API is doing right now.</p>
+
+    <h2>Invites <span class="count" id="inviteCount"></span></h2>
+    <div class="panel">
+      <form class="form-row" id="inviteForm">
+        <div><label for="invRole">Role</label>
+          <select id="invRole"><option value="user">user</option><option value="admin">admin</option></select></div>
+        <div><label for="invNote">Note</label><input id="invNote" placeholder="who it's for" maxlength="120"></div>
+        <div><label for="invDays">Expires in (days)</label><input id="invDays" type="number" value="14" min="1" max="90"></div>
+        <div><label for="invCode">Code</label><input id="invCode" class="mono" readonly placeholder="—"></div>
+        <button class="primary" type="submit">New invite</button>
+      </form>
+      <div class="msg" id="inviteMsg"></div>
+      <table>
+        <thead><tr><th>Code</th><th>Role</th><th>Note</th><th>Status</th><th></th></tr></thead>
+        <tbody id="invites"></tbody>
+      </table>
+    </div>
+
+    <h2>Users <span class="count" id="userCount"></span></h2>
+    <div class="panel">
+      <form class="form-row" id="userForm">
+        <div><label for="uEmail">Email</label><input id="uEmail" type="email" required></div>
+        <div><label for="uName">Name</label><input id="uName"></div>
+        <div><label for="uPass">Password</label><input id="uPass" type="password" minlength="8" required></div>
+        <div><label for="uRole">Role</label>
+          <select id="uRole"><option value="user">user</option><option value="admin">admin</option></select></div>
+        <button class="primary" type="submit">Add user</button>
+      </form>
+      <div class="msg" id="userMsg"></div>
+      <table>
+        <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead>
+        <tbody id="users"></tbody>
+      </table>
+    </div>
+
+    <h2>Live ICEcash sessions <span class="count" id="sessCount"></span></h2>
+    <div class="panel">
+      <div class="msg" id="sessMsg"></div>
+      <table>
+        <thead><tr><th>VRN</th><th>Stage</th><th>Owner</th><th>Calls</th><th>Last seen</th><th></th></tr></thead>
+        <tbody id="sessions"></tbody>
+      </table>
+      <div id="logBox"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var API = "https://icecash-renew.vercel.app";
+  var me = null;
+  var usersById = {};
+
+  function $(id) { return document.getElementById(id); }
+  function api(path, opts) {
+    opts = opts || {};
+    opts.credentials = "include";
+    if (opts.body) { opts.headers = { "Content-Type": "application/json" }; opts.body = JSON.stringify(opts.body); }
+    return fetch(API + path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+    });
+  }
+  function msg(id, text, ok) { var el = $(id); el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function ago(sec) {
+    if (sec < 60) return Math.round(sec) + "s ago";
+    if (sec < 3600) return Math.round(sec / 60) + "m ago";
+    return Math.round(sec / 3600) + "h ago";
+  }
+  function when(ts) { return ts ? new Date(ts * 1000).toLocaleString() : "—"; }
+
+  // ---- gate -------------------------------------------------------------
+  api("/api/auth/me").then(function (res) {
+    me = res.ok && res.data.user ? res.data.user : null;
+    if (!me) {
+      $("gateTitle").textContent = "Sign in as an admin";
+      $("gateText").textContent = "This page is for administrators.";
+      $("gate").classList.remove("hidden");
+      return;
+    }
+    $("who").innerHTML = "<b>" + esc(me.email) + "</b>" + (me.role === "admin" ? " · admin" : "");
+    $("logout").classList.remove("hidden");
+    if (me.role !== "admin") {
+      $("gateTitle").textContent = "Admins only";
+      $("gateText").textContent = "Your account (" + me.email + ") is not an admin.";
+      $("gate").classList.remove("hidden");
+      return;
+    }
+    $("app").classList.remove("hidden");
+    loadInvites(); loadUsers(); loadSessions();
+  }).catch(function (err) {
+    $("gateText").textContent = "Could not reach the API: " + err.message;
+    $("gate").classList.remove("hidden");
+  });
+
+  $("logout").addEventListener("click", function () {
+    api("/api/auth/logout", { method: "POST" }).then(function () { location.href = "/"; });
+  });
+
+  // ---- invites ----------------------------------------------------------
+  function loadInvites() {
+    api("/api/admin/invites").then(function (res) {
+      var list = (res.data && res.data.invites) || [];
+      $("inviteCount").textContent = list.length ? list.length + " total" : "";
+      $("invites").innerHTML = list.length ? list.map(function (i) {
+        var status = i.usedBy ? '<span class="pill">used by ' + esc(i.usedBy) + "</span>"
+          : i.usable ? '<span class="pill active">unused</span>' : '<span class="pill bad">expired</span>';
+        return "<tr><td class='mono'>" + esc(i.code) + "</td><td><span class='pill" + (i.role === "admin" ? " admin" : "") + "'>" + esc(i.role) + "</span></td><td class='muted'>" + esc(i.note) + "</td><td>" + status + "</td>" +
+          "<td><div class='row-actions'><button class='mini' data-copy-code='" + esc(i.code) + "'>Copy link</button><button class='mini danger' data-revoke='" + esc(i.code) + "'>Revoke</button></div></td></tr>";
+      }).join("") : "<tr><td colspan='5' class='empty'>No invites yet.</td></tr>";
+    });
+  }
+  $("inviteForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    api("/api/admin/invites", { method: "POST", body: { role: $("invRole").value, note: $("invNote").value, days: parseInt($("invDays").value, 10) || 14 } })
+      .then(function (res) {
+        if (!res.ok) return msg("inviteMsg", res.data.error || "Could not create invite.", false);
+        var code = res.data.invite.code;
+        $("invCode").value = code;
+        msg("inviteMsg", "Invite " + code + " created. Share /login?invite=" + code, true);
+        loadInvites();
+      });
+  });
+  $("invites").addEventListener("click", function (e) {
+    var copy = e.target.closest("[data-copy-code]");
+    if (copy) {
+      var link = location.origin + "/login?invite=" + copy.dataset.copyCode;
+      navigator.clipboard.writeText(link).then(function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy link"; }, 1200); });
+    }
+    var revoke = e.target.closest("[data-revoke]");
+    if (revoke && confirm("Revoke invite " + revoke.dataset.revoke + "?")) {
+      api("/api/admin/invites/" + encodeURIComponent(revoke.dataset.revoke), { method: "DELETE" }).then(loadInvites);
+    }
+  });
+
+  // ---- users ------------------------------------------------------------
+  function loadUsers() {
+    api("/api/admin/users").then(function (res) {
+      var list = (res.data && res.data.users) || [];
+      usersById = {};
+      list.forEach(function (u) { usersById[u.id] = u.email; });
+      $("userCount").textContent = list.length ? list.length + " total" : "";
+      $("users").innerHTML = list.length ? list.map(function (u) {
+        var self = me && u.id === me.id;
+        return "<tr><td>" + esc(u.email) + (self ? " <span class='muted'>(you)</span>" : "") + "</td><td class='muted'>" + esc(u.name) + "</td>" +
+          "<td><span class='pill" + (u.role === "admin" ? " admin" : "") + "'>" + esc(u.role) + "</span></td>" +
+          "<td><span class='pill " + (u.status === "active" ? "active" : "disabled") + "'>" + esc(u.status) + "</span></td>" +
+          "<td><div class='row-actions'>" +
+          (self ? "" :
+            "<button class='mini' data-toggle-status='" + u.id + "' data-next='" + (u.status === "active" ? "disabled" : "active") + "'>" + (u.status === "active" ? "Disable" : "Enable") + "</button>" +
+            "<button class='mini' data-toggle-role='" + u.id + "' data-next='" + (u.role === "admin" ? "user" : "admin") + "'>" + (u.role === "admin" ? "Make user" : "Make admin") + "</button>") +
+          "</div></td></tr>";
+      }).join("") : "<tr><td colspan='5' class='empty'>No users yet.</td></tr>";
+    });
+  }
+  $("userForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    api("/api/admin/users", { method: "POST", body: { email: $("uEmail").value.trim(), name: $("uName").value.trim(), password: $("uPass").value, role: $("uRole").value } })
+      .then(function (res) {
+        if (!res.ok) return msg("userMsg", res.data.error || "Could not create user.", false);
+        msg("userMsg", "Created " + res.data.user.email + ".", true);
+        $("uEmail").value = ""; $("uName").value = ""; $("uPass").value = "";
+        loadUsers();
+      });
+  });
+  $("users").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-toggle-status], button[data-toggle-role]");
+    if (!btn) return;
+    var body = {}, id;
+    if (btn.dataset.toggleStatus) { body.status = btn.dataset.next; id = btn.dataset.toggleStatus; }
+    else { body.role = btn.dataset.next; id = btn.dataset.toggleRole; }
+    api("/api/admin/users/" + id, { method: "PATCH", body: body }).then(function (res) {
+      if (!res.ok) msg("userMsg", res.data.error || "Update failed.", false);
+      loadUsers();
+    });
+  });
+
+  // ---- live sessions + request log -------------------------------------
+  function loadSessions() {
+    api("/api/sessions").then(function (res) {
+      if (!res.ok) { msg("sessMsg", res.data.error || "Could not list sessions.", false); return; }
+      var list = res.data.sessions || [];
+      $("sessCount").textContent = list.length ? list.length + " live" : "";
+      $("sessions").innerHTML = list.length ? list.map(function (s) {
+        return "<tr><td class='mono'>" + esc(s.vrn) + "</td><td><span class='pill'>" + esc(s.stage) + "</span></td>" +
+          "<td class='muted'>" + esc(usersById[s.ownerId] || (s.ownerId ? "user #" + s.ownerId : "api key")) + "</td>" +
+          "<td>" + s.requests + "</td><td class='muted'>" + ago(s.updatedAgoSeconds) + "</td>" +
+          "<td><button class='mini' data-log='" + esc(s.sessionId) + "'>Request log</button></td></tr>";
+      }).join("") : "<tr><td colspan='6' class='empty'>No live sessions right now. Sessions live 15 minutes on the serverless instance that created them.</td></tr>";
+    });
+  }
+  $("sessions").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-log]");
+    if (!btn) return;
+    var sid = btn.dataset.log;
+    api("/api/session/" + encodeURIComponent(sid) + "/log").then(function (res) {
+      var box = $("logBox");
+      if (!res.ok) { box.innerHTML = "<div class='msg err'>" + esc(res.data.error || "Could not load the log.") + "</div>"; return; }
+      var reqs = res.data.requests || [];
+      box.innerHTML = "<div class='log'><div class='muted' style='font-size:12px;margin-bottom:6px'>Outbound calls to ICEcash for " + esc(res.data.vrn) + " · " + esc(res.data.stage) + "</div>" +
+        (reqs.length ? reqs.map(function (r) {
+          var fields = Object.keys(r.form || {}).map(function (k) { return k + "=" + r.form[k]; }).join("  ");
+          return "<div class='call'><span class='m'>" + esc(r.method) + "</span><span>" + (r.status || "—") + "</span>" +
+            "<span class='mono'>" + esc(r.path) + "</span><span class='muted'>" + esc(r.at) + " · " + esc(r.bytes) + " B</span>" +
+            (fields ? "<span class='f'>" + esc(fields) + "</span>" : "") + "</div>";
+        }).join("") : "<div class='empty'>No calls recorded.</div>") + "</div>";
+    });
+  });
+  setInterval(function () { if (me && me.role === "admin") loadSessions(); }, 15000);
+})();
+</script>
+</body>
+</html>

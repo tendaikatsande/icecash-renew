@@ -71,6 +71,15 @@ except ImportError:  # pragma: no cover - only when run outside the project
 
 app = Flask(__name__)
 
+try:
+    from . import auth as _auth
+    from . import db
+except ImportError:  # pragma: no cover - when run as a top-level module
+    import auth as _auth
+    import db
+
+app.register_blueprint(_auth.auth_bp, url_prefix="/api")
+
 # ---------------------------------------------------------------------------
 # Session store
 # ---------------------------------------------------------------------------
@@ -87,7 +96,8 @@ MAX_SESSIONS = 500
 class IcecashSession:
     """One ICEcash consumer session: a cookie jar plus what the flow learned."""
 
-    def __init__(self, vrn):
+    def __init__(self, vrn, owner_id=None):
+        self.owner_id = owner_id
         self.vrn = vrn
         self.masked_mobile = ""
         self.vehicle = vrn
@@ -178,23 +188,27 @@ def _admin_token():
 
 
 def _is_admin(req):
+    """The old shared token (for scripts) or a signed-in admin account."""
     expected = _admin_token()
-    if not expected:
-        return False
     supplied = req.headers.get("X-Admin-Token", "")
-    auth = req.headers.get("Authorization", "")
-    if not supplied and auth.lower().startswith("bearer "):
-        supplied = auth[7:].strip()
-    return hmac.compare_digest(supplied, expected)
+    if not supplied:
+        auth = req.headers.get("Authorization", "")
+        if auth.lower().startswith("bearer ") and not _auth.current_user():
+            supplied = auth[7:].strip()
+    if expected and supplied and hmac.compare_digest(supplied, expected):
+        return True
+    return _auth.is_admin()
 
 
 def _require_admin():
-    if not _admin_token():
-        return _fail("Request log is disabled. Set the ADMIN_TOKEN environment variable "
-                     "on the deployment and send it as X-Admin-Token.", 403)
-    if not _is_admin(request):
+    if _is_admin(request):
+        return None
+    user = _auth.current_user()
+    if user:
+        return _fail("Admin only.", 403)
+    if _admin_token():
         return _fail("Unauthorized.", 401)
-    return None
+    return _fail("Sign in as an admin to use this.", 401)
 
 
 def _ok(session, **extra):
@@ -232,13 +246,27 @@ class FlowError(Exception):
         self.extra = extra
 
 
+def _owner_id():
+    """The signed-in user's id, or None for API-key callers."""
+    user = _auth.current_user()
+    return user["id"] if user else None
+
+
+def _can_use(session):
+    """A signed-in user only sees sessions they started; API-key callers see all."""
+    user = _auth.current_user()
+    if user is None:
+        return True
+    return session.owner_id == user["id"] or user["role"] == "admin"
+
+
 def step_start(vrn):
     """verify-vehicle + request OTP. The OTP goes to the registered mobile."""
     vrn = (vrn or "").strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{3,12}", vrn):
         raise FlowError("Enter the registration number as it is on the registration book.")
 
-    session = IcecashSession(vrn)
+    session = IcecashSession(vrn, owner_id=_owner_id())
     _, html = session.client.post("/mobi/insurance/verify-vehicle", {"Verify[VRN]": vrn})
     if "Request OTP" not in html:
         raise FlowError("Vehicle registration was not accepted.", 422,
@@ -397,6 +425,7 @@ def api_sessions():
     return jsonify({
         "sessions": [{
             "sessionId": session_id_of(s),
+            "ownerId": s.owner_id,
             "vrn": s.vrn,
             "stage": s.stage,
             "maskedMobile": s.masked_mobile,
@@ -415,6 +444,8 @@ def api_session_log(session_id):
     session, error = _get_session(session_id)
     if error:
         return _fail(error[0], error[1])
+    if not _can_use(session):
+        return _fail("That session belongs to another account.", 403)
     return jsonify({
         "sessionId": session_id,
         "vrn": session.vrn,
@@ -424,28 +455,40 @@ def api_session_log(session_id):
     })
 
 
-# The admin endpoints check their own token.
+# The admin endpoints check their own token; the auth endpoints are open
+# (they are how you get in) and check passwords themselves.
 OPEN_ENDPOINTS = {"health", "api_sessions", "api_session_log", "_options", "static"}
+
+
+def _auth_prefixes():
+    return ("/api/auth/", "/api/admin/")
 
 
 @app.before_request
 def _require_api_key():
-    """Each call can text a vehicle's owner, so only callers with the key get in."""
+    """Callers need either a signed-in account or the API key (for machines)."""
     if request.method == "OPTIONS" or request.endpoint in OPEN_ENDPOINTS:
         return None
+    if request.path.startswith(_auth_prefixes()):
+        return None
+    if _auth.current_user() is not None:
+        return None
     expected = os.environ.get("API_KEY", "")
-    if not expected:
-        return _fail("The API is switched off. Set the API_KEY environment variable "
-                     "on the deployment.", 503)
     supplied = request.headers.get("X-Api-Key", "")
-    if not hmac.compare_digest(supplied.encode(), expected.encode()):
-        return _fail("Send a valid API key in the X-Api-Key header.", 401)
-    return None
+    if expected and supplied and hmac.compare_digest(supplied.encode(), expected.encode()):
+        return None
+    if not expected and not _auth.db.configured():
+        return _fail("The API is switched off. Sign in, or set the API_KEY environment variable "
+                     "on the deployment.", 503)
+    return _fail("Sign in, or send a valid API key in the X-Api-Key header.", 401)
 
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "service": "icecash-insurance", "base": BASE})
+    return jsonify({
+        "ok": True, "service": "icecash-insurance", "base": BASE,
+        "accounts": db.configured(), "apiKey": bool(os.environ.get("API_KEY")),
+    })
 
 
 @app.post("/api/start")
@@ -464,6 +507,8 @@ def api_verify_otp():
     session, error = _get_session(data.get("sessionId"))
     if error:
         return _fail(error[0], error[1])
+    if not _can_use(session):
+        return _fail("That session belongs to another account.", 403)
     try:
         step_verify_otp(session, data.get("otp"))
     except FlowError as exc:
@@ -477,6 +522,8 @@ def api_quote():
     session, error = _get_session(data.get("sessionId"))
     if error:
         return _fail(error[0], error[1])
+    if not _can_use(session):
+        return _fail("That session belongs to another account.", 403)
     try:
         step_quote(session, data.get("type"), data.get("duration"))
     except FlowError as exc:
@@ -510,7 +557,11 @@ def not_found(_error):
 
 @app.after_request
 def _cors(response):
-    response.headers["Access-Control-Allow-Origin"] = "*"
+    # Reflect the caller's origin so credentials (the session cookie) work
+    # from any site; never combine a wildcard with credentials.
+    response.headers["Access-Control-Allow-Origin"] = request.headers.get("Origin") or "*"
+    response.headers["Vary"] = "Origin"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Api-Key, X-Admin-Token, Authorization"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     return response

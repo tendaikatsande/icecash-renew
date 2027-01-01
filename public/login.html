@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · ICEcash API</title>
+<style>
+  :root {
+    --bg: #080d18; --panel: #0f1729; --panel-2: #141e35; --line: #1f2c48;
+    --text: #e8eef9; --muted: #8b9ab8; --accent: #5b8cff; --accent-2: #34d399; --code: #0a1222;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(600px 300px at 50% 0%, rgba(91,140,255,.18), transparent 70%), var(--bg);
+    color: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .box { width: min(420px, calc(100vw - 32px)); }
+  .brand { font-weight: 700; letter-spacing: .02em; display: flex; align-items: center; gap: 8px; margin-bottom: 22px; font-size: 15px; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 0 4px rgba(52,211,153,.15); }
+  .card { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 18px; padding: 26px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 20px; }
+  .tab { flex: 1; font: inherit; font-size: 13.5px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+  .tab.on { color: #fff; border-color: var(--accent); background: rgba(91,140,255,.14); }
+  h1 { font-size: 22px; letter-spacing: -.02em; margin: 0 0 4px; }
+  p.sub { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; letter-spacing: .02em; }
+  input { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--code); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none; margin-bottom: 14px; }
+  input:focus { border-color: var(--accent); }
+  .hint { font-size: 11.5px; color: var(--muted); margin: -10px 0 14px; }
+  button.primary { width: 100%; font: inherit; font-weight: 600; font-size: 15px; background: var(--accent); color: #fff; border: 0; border-radius: 11px; padding: 11px 16px; cursor: pointer; }
+  button.primary:hover { background: #4a7bf0; }
+  button.primary:disabled { opacity: .6; cursor: default; }
+  .msg { font-size: 13px; border-radius: 10px; padding: 9px 12px; margin-bottom: 14px; display: none; }
+  .msg.err { display: block; background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.35); color: #fca5a5; }
+  .msg.ok { display: block; background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.35); color: #6ee7b7; }
+  .foot { text-align: center; color: var(--muted); font-size: 13px; margin-top: 18px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="brand"><span class="dot"></span>ICEcash <span style="color:var(--accent)">API</span></div>
+  <div class="card">
+    <div class="tabs">
+      <button class="tab on" id="tabLogin">Sign in</button>
+      <button class="tab" id="tabSignup">Create account</button>
+    </div>
+
+    <div id="loginPane">
+      <h1>Welcome back</h1>
+      <p class="sub">Sign in to run quotes from the playground.</p>
+      <div class="msg" id="loginMsg"></div>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+    </div>
+
+    <div id="signupPane" class="hidden">
+      <h1>Create account</h1>
+      <p class="sub">Accounts are invite-only. Enter the invite code you were sent.</p>
+      <div class="msg" id="signupMsg"></div>
+      <form id="signupForm">
+        <label for="suInvite">Invite code</label>
+        <input id="suInvite" placeholder="XXXXXX-XXXXXX" autocomplete="off" required>
+        <label for="suName">Name</label>
+        <input id="suName" autocomplete="name">
+        <label for="suEmail">Email</label>
+        <input id="suEmail" type="email" autocomplete="username" required>
+        <label for="suPassword">Password</label>
+        <input id="suPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="hint">At least 8 characters.</div>
+        <button class="primary" type="submit">Create account</button>
+      </form>
+    </div>
+  </div>
+  <div class="foot"><a href="/">← Back to the homepage</a></div>
+</div>
+
+<script>
+(function () {
+  var API = "https://icecash-renew.vercel.app";
+  var tabLogin = document.getElementById("tabLogin");
+  var tabSignup = document.getElementById("tabSignup");
+  var loginPane = document.getElementById("loginPane");
+  var signupPane = document.getElementById("signupPane");
+
+  function show(which) {
+    var login = which === "login";
+    tabLogin.classList.toggle("on", login);
+    tabSignup.classList.toggle("on", !login);
+    loginPane.classList.toggle("hidden", !login);
+    signupPane.classList.toggle("hidden", login);
+  }
+  tabLogin.addEventListener("click", function () { show("login"); });
+  tabSignup.addEventListener("click", function () { show("signup"); });
+
+  function setMsg(el, text, ok) {
+    el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+  }
+
+  function post(path, body) {
+    return fetch(API + path, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+    });
+  }
+
+  document.getElementById("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = this.querySelector("button");
+    btn.disabled = true;
+    post("/api/auth/login", {
+      email: document.getElementById("loginEmail").value.trim(),
+      password: document.getElementById("loginPassword").value
+    }).then(function (res) {
+      if (res.ok) { setMsg(document.getElementById("loginMsg"), "Signed in, redirecting…", true); location.href = "/"; }
+      else { setMsg(document.getElementById("loginMsg"), res.data.error || "Could not sign in.", false); btn.disabled = false; }
+    }).catch(function (err) { setMsg(document.getElementById("loginMsg"), "Network error: " + err.message, false); btn.disabled = false; });
+  });
+
+  document.getElementById("signupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = this.querySelector("button");
+    btn.disabled = true;
+    post("/api/auth/register", {
+      invite: document.getElementById("suInvite").value.trim(),
+      name: document.getElementById("suName").value.trim(),
+      email: document.getElementById("suEmail").value.trim(),
+      password: document.getElementById("suPassword").value
+    }).then(function (res) {
+      if (res.ok) { setMsg(document.getElementById("signupMsg"), "Account created, redirecting…", true); location.href = "/"; }
+      else { setMsg(document.getElementById("signupMsg"), res.data.error || "Could not create the account.", false); btn.disabled = false; }
+    }).catch(function (err) { setMsg(document.getElementById("signupMsg"), "Network error: " + err.message, false); btn.disabled = false; });
+  });
+
+  var params = new URLSearchParams(location.search);
+  if (params.get("invite")) {
+    show("signup");
+    document.getElementById("suInvite").value = params.get("invite");
+  }
+})();
+</script>
+</body>
+</html>

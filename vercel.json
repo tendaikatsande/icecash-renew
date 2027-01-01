@@ -13,6 +13,14 @@
     {
       "src": "public/docs.html",
       "use": "@vercel/static"
+    },
+    {
+      "src": "public/login.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/admin.html",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
@@ -27,6 +35,14 @@
     {
       "src": "/docs.html",
       "dest": "/public/docs.html"
+    },
+    {
+      "src": "/login",
+      "dest": "/public/login.html"
+    },
+    {
+      "src": "/admin",
+      "dest": "/public/admin.html"
     },
     {
       "src": "/",
