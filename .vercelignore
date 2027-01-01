@@ -1,11 +1,6 @@
 .vercel
 .env*
-.workbuddy-ai
 __pycache__
 *.pyc
 *.class
 .DS_Store
-IceCashRenew.java
-README.md
-public
-.gitignore
