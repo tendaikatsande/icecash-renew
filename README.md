@@ -22,9 +22,10 @@ Docs: **https://icecash-renew.vercel.app/docs**
 | `POST` | `/api/auth/login` | `{email, password}` | Session cookie + bearer token |
 | `POST` | `/api/auth/logout` | — | End the session |
 | `GET` | `/api/auth/me` | — | Current user |
+| `POST` | `/api/auth/password` | `{currentPassword, newPassword}` | Change your own password; other sessions signed out |
 | `GET` | `/api/auth/invite/<code>` | — | Is this invite usable |
 | `GET/POST` | `/api/admin/users` | — / `{email, password, name, role}` | List / create accounts (admin) |
-| `PATCH` | `/api/admin/users/<id>` | `{status}` or `{role}` | Disable/enable, promote/demote (admin) |
+| `PATCH` | `/api/admin/users/<id>` | `{status}`, `{role}` or `{password}` | Disable/enable, promote/demote, reset password (admin) |
 | `GET/POST` | `/api/admin/invites` | — / `{role, note, days}` | List / create invite codes (admin) |
 | `DELETE` | `/api/admin/invites/<code>` | — | Revoke an invite (admin) |
 
@@ -43,6 +44,12 @@ Accounts are **invite-only**. An admin creates a code on `/admin` and shares
 Invites are single use and expire (14 days by default). A signed-in user only sees the quote
 sessions they started. Admins (role `admin`) manage users and invites on `/admin`, and see
 every live session and its request log there.
+
+**Passwords.** A signed-in user changes their own password at `/login` (the "Password" link in
+the nav) or with `POST /api/auth/password`; other sessions are signed out and the current one
+is kept. There is no email-based "forgot password" — an admin resets a forgotten password with
+the "Reset password" button on `/admin` (or `PATCH /api/admin/users/<id>` with `{password}`),
+which signs that user out everywhere.
 
 Accounts live in **Turso** (libSQL). Set two environment variables on the deployment:
 
@@ -97,13 +104,13 @@ curl -X POST https://icecash-renew.vercel.app/api/quote \
 
 ```
 api/insurance.py      Flask API (Vercel serverless function): quote flow + request log
-api/auth.py           Auth blueprint: register/login/logout/me + admin users & invites
+api/auth.py           Auth blueprint: register/login/logout/me/password + admin users & invites
 api/db.py             Turso (libSQL) client, schema, password hashing, sessions, invites
 icecash_renew.py      Shared ICEcash client and HTML parsers (CLI + helpers)
 IceCashRenew.java     Java prototype of the same flow
 public/index.html     Welcome page + playground (uses the signed-in session)
-public/login.html     Sign in / create account with an invite code
-public/admin.html     Admin: invites, users, live sessions and request logs
+public/login.html     Sign in / create account with an invite code / change password
+public/admin.html     Admin: invites, users (reset password), live sessions and request logs
 public/docs.html      API documentation
 tests/                Unit tests (no network)
 vercel.json           Vercel build + routes

@@ -295,11 +295,35 @@ def set_user_role(user_id, role):
     _write("UPDATE users SET role = ? WHERE id = ?", [role, user_id])
 
 
-def set_password(user_id, password):
-    if not valid_password(password):
+def change_password(user_id, current_password, new_password, days=SESSION_DAYS):
+    """Change your own password. Signs out every existing session and returns
+    a fresh token, so the caller keeps exactly one (the new) session."""
+    user = get_user(user_id)
+    if not user or not verify_password(current_password, user["password_hash"]):
+        raise ValueError("Your current password is wrong.")
+    if not valid_password(new_password):
+        raise ValueError("The new password must be at least 8 characters.")
+    token = secrets.token_urlsafe(32)
+    now = int(time.time())
+    # password change + session rotation go in one batch so they cannot half-apply
+    _pipeline([
+        ("UPDATE users SET password_hash = ? WHERE id = ?", [hash_password(new_password), user_id]),
+        ("DELETE FROM sessions WHERE user_id = ?", [user_id]),
+        ("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+         [_token_hash(token), user_id, now, now + days * 86400]),
+    ])
+    return token
+
+
+def admin_reset_password(user_id, new_password):
+    """Admin sets a new password for a user and signs that user out everywhere."""
+    if not valid_password(new_password):
         raise ValueError("Password must be at least 8 characters.")
-    _write("UPDATE users SET password_hash = ? WHERE id = ?", [hash_password(password), user_id])
+    if not get_user(user_id):
+        raise ValueError("No such user.")
+    _write("UPDATE users SET password_hash = ? WHERE id = ?", [hash_password(new_password), user_id])
     _write("DELETE FROM sessions WHERE user_id = ?", [user_id])
+    return True
 
 
 # ---------------------------------------------------------------------------

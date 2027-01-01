@@ -10,11 +10,12 @@ Endpoints
     POST /api/auth/login      {email, password}                -> sets session cookie
     POST /api/auth/logout
     GET  /api/auth/me                                          -> current user
+    POST /api/auth/password   {currentPassword, newPassword}   -> change own password
     GET  /api/auth/invite/<code>                               -> is this invite usable?
 
     GET  /api/admin/users                                      admin
     POST /api/admin/users     {email, password, name, role}    admin: create account directly
-    PATCH /api/admin/users/<id> {status?, role?}               admin
+    PATCH /api/admin/users/<id> {status?, role?, password?}    admin: disable/enable, role, reset password
     GET  /api/admin/invites                                    admin
     POST /api/admin/invites   {role?, note?, days?}            admin
     DELETE /api/admin/invites/<code>                           admin
@@ -163,6 +164,23 @@ def logout():
     return response
 
 
+@auth_bp.post("/auth/password")
+def change_password():
+    """Change your own password: {currentPassword, newPassword}. Keeps this session, signs out the others."""
+    user = current_user()
+    if not user:
+        return _fail("Sign in first.", 401)
+    data = request.get_json(silent=True) or {}
+    try:
+        new_token = db.change_password(user["id"], data.get("currentPassword") or "", data.get("newPassword") or "")
+    except ValueError as exc:
+        return _fail(str(exc), 400)
+    except db.DbError as exc:
+        return _fail(str(exc), 503)
+    response = jsonify({"ok": True, "token": new_token})
+    return _set_cookie(response, new_token)
+
+
 @auth_bp.get("/auth/me")
 def me():
     user = current_user()
@@ -232,6 +250,10 @@ def admin_update_user(user_id):
     data = request.get_json(silent=True) or {}
     me_id = current_user()["id"]
     try:
+        if "password" in data:
+            if not data["password"]:
+                return _fail("Password must be at least 8 characters.", 400)
+            db.admin_reset_password(user_id, data["password"])
         if "status" in data:
             if user_id == me_id and data["status"] == "disabled":
                 return _fail("You cannot disable your own account.", 400)

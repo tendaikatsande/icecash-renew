@@ -80,6 +80,22 @@
         <button class="primary" type="submit">Create account</button>
       </form>
     </div>
+
+    <div id="passwordPane" class="hidden">
+      <h1>Change password</h1>
+      <p class="sub">Signed in as <b id="pwWho"></b>. Your other devices will be signed out.</p>
+      <div class="msg" id="pwMsg"></div>
+      <form id="passwordForm">
+        <label for="pwCurrent">Current password</label>
+        <input id="pwCurrent" type="password" autocomplete="current-password" required>
+        <label for="pwNew">New password</label>
+        <input id="pwNew" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="hint">At least 8 characters.</div>
+        <label for="pwConfirm">Confirm new password</label>
+        <input id="pwConfirm" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="primary" type="submit">Update password</button>
+      </form>
+    </div>
   </div>
   <div class="foot"><a href="/">← Back to the homepage</a></div>
 </div>
@@ -91,13 +107,17 @@
   var tabSignup = document.getElementById("tabSignup");
   var loginPane = document.getElementById("loginPane");
   var signupPane = document.getElementById("signupPane");
+  var passwordPane = document.getElementById("passwordPane");
 
   function show(which) {
     var login = which === "login";
+    var signup = which === "signup";
+    var password = which === "password";
     tabLogin.classList.toggle("on", login);
-    tabSignup.classList.toggle("on", !login);
+    tabSignup.classList.toggle("on", signup);
     loginPane.classList.toggle("hidden", !login);
-    signupPane.classList.toggle("hidden", login);
+    signupPane.classList.toggle("hidden", !signup);
+    passwordPane.classList.toggle("hidden", !password);
   }
   tabLogin.addEventListener("click", function () { show("login"); });
   tabSignup.addEventListener("click", function () { show("signup"); });
@@ -145,6 +165,42 @@
       else { setMsg(document.getElementById("signupMsg"), res.data.error || "Could not create the account.", false); btn.disabled = false; }
     }).catch(function (err) { setMsg(document.getElementById("signupMsg"), "Network error: " + err.message, false); btn.disabled = false; });
   });
+
+  document.getElementById("passwordForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = this.querySelector("button");
+    var msg = document.getElementById("pwMsg");
+    var next = document.getElementById("pwNew").value;
+    var confirm = document.getElementById("pwConfirm").value;
+    if (next !== confirm) { setMsg(msg, "The new passwords do not match.", false); return; }
+    btn.disabled = true;
+    post("/api/auth/password", {
+      currentPassword: document.getElementById("pwCurrent").value,
+      newPassword: next
+    }).then(function (res) {
+      if (res.ok) {
+        setMsg(msg, "Password updated. You stay signed in here; other devices were signed out.", true);
+        document.getElementById("pwCurrent").value = "";
+        document.getElementById("pwNew").value = "";
+        document.getElementById("pwConfirm").value = "";
+      } else {
+        setMsg(msg, res.data.error || "Could not update the password.", false);
+      }
+      btn.disabled = false;
+    }).catch(function (err) { setMsg(msg, "Network error: " + err.message, false); btn.disabled = false; });
+  });
+
+  // already signed in? show the change-password pane instead of the login form
+  fetch(API + "/api/auth/me", { credentials: "include" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d && d.user) {
+        document.getElementById("pwWho").textContent = d.user.email;
+        document.querySelector(".tabs").classList.add("hidden");
+        show("password");
+      }
+    })
+    .catch(function () {});
 
   var params = new URLSearchParams(location.search);
   if (params.get("invite")) {

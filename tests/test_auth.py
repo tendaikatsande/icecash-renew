@@ -62,9 +62,29 @@ class FakeDb:
             raise ValueError("role must be admin or user.")
         self.get_user(user_id)["role"] = role
 
+    def change_password(self, user_id, current_password, new_password, days=30):
+        user = self.get_user(user_id)
+        if not user or not self.verify_password(current_password, user["password_hash"]):
+            raise ValueError("Your current password is wrong.")
+        if not self.valid_password(new_password):
+            raise ValueError("The new password must be at least 8 characters.")
+        user["password_hash"] = self.hash_password(new_password)
+        self.sessions = {t: s for t, s in self.sessions.items() if s["user_id"] != user_id}
+        return self.create_session(user_id)
+
+    def admin_reset_password(self, user_id, new_password):
+        if not self.valid_password(new_password):
+            raise ValueError("Password must be at least 8 characters.")
+        if not self.get_user(user_id):
+            raise ValueError("No such user.")
+        self.get_user(user_id)["password_hash"] = self.hash_password(new_password)
+        self.sessions = {t: s for t, s in self.sessions.items() if s["user_id"] != user_id}
+        return True
+
     # sessions
     def create_session(self, user_id, days=30):
-        token = "tok%d" % (len(self.sessions) + 1)
+        self.session_seq = getattr(self, "session_seq", 0) + 1
+        token = "tok%d" % self.session_seq
         self.sessions[token] = {"user_id": user_id}
         return token
 
@@ -234,6 +254,73 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(400, r.status_code)
         r = self.client.patch("/api/admin/users/%d" % self.admin_id, json={"role": "user"})
         self.assertEqual(400, r.status_code)
+
+    # ---- passwords --------------------------------------------------------
+    def test_change_own_password(self):
+        # anonymous cannot
+        self.assertEqual(401, self.post("/api/auth/password", {"currentPassword": "x", "newPassword": "y" * 10}).status_code)
+
+        # sign in twice: cookie session in self.client, plus a second Bearer session
+        self.sign_in("admin@example.com", "admin-password")
+        second = self.post("/api/auth/login", {"email": "admin@example.com", "password": "admin-password"}).get_json()["token"]
+        other = insurance.app.test_client()
+        auth = {"Authorization": "Bearer " + second}
+        self.assertEqual(200, other.get("/api/auth/me", headers=auth).status_code)
+
+        # wrong current password is refused and nothing changes
+        r = self.post("/api/auth/password", {"currentPassword": "nope", "newPassword": "brand-new-password"})
+        self.assertEqual(400, r.status_code)
+        self.assertEqual("Your current password is wrong.", r.get_json()["error"])
+        # too short is refused too
+        r = self.post("/api/auth/password", {"currentPassword": "admin-password", "newPassword": "short"})
+        self.assertEqual(400, r.status_code)
+        # the second session is still valid
+        self.assertEqual(200, other.get("/api/auth/me", headers=auth).status_code)
+
+        # the real change: this client stays signed in, the other session is cut off
+        r = self.post("/api/auth/password", {"currentPassword": "admin-password", "newPassword": "brand-new-password"})
+        self.assertEqual(200, r.status_code, r.get_json())
+        self.assertTrue(r.get_json()["ok"])
+        self.assertIn("icecash_session", r.headers.get("Set-Cookie", ""))
+        self.assertEqual(200, self.client.get("/api/auth/me").status_code)
+        self.assertEqual(401, other.get("/api/auth/me", headers=auth).status_code)
+
+        # old password no longer works, new one does
+        self.client.post("/api/auth/logout", json={})
+        self.assertEqual(401, self.post("/api/auth/login", {"email": "admin@example.com", "password": "admin-password"}).status_code)
+        self.sign_in("admin@example.com", "brand-new-password")
+
+    def test_admin_resets_a_users_password(self):
+        inv = self.fake.create_invite(self.admin_id)
+        # a regular user signs up in their own browser session (separate client)
+        user_client = insurance.app.test_client()
+        r = user_client.post("/api/auth/register", json={"invite": inv["code"], "email": "u@example.com", "password": "password-123"})
+        uid = r.get_json()["user"]["id"]
+        user_token = r.get_json()["token"]
+        user_auth = {"Authorization": "Bearer " + user_token}
+
+        # a non-admin cannot reset anyone (or themselves) through the admin endpoint
+        self.assertEqual(403, user_client.patch("/api/admin/users/%d" % uid, json={"password": "whatever-123"}, headers=user_auth).status_code)
+        self.assertEqual(401, insurance.app.test_client().patch("/api/admin/users/%d" % uid, json={"password": "whatever-123"}).status_code)
+
+        self.sign_in("admin@example.com", "admin-password")
+        # too short / empty is refused
+        self.assertEqual(400, self.client.patch("/api/admin/users/%d" % uid, json={"password": "short"}).status_code)
+        self.assertEqual(400, self.client.patch("/api/admin/users/%d" % uid, json={"password": ""}).status_code)
+        # no such user
+        self.assertEqual(400, self.client.patch("/api/admin/users/9999", json={"password": "whatever-123"}).status_code)
+
+        r = self.client.patch("/api/admin/users/%d" % uid, json={"password": "reset-by-admin"})
+        self.assertEqual(200, r.status_code, r.get_json())
+        self.assertEqual("u@example.com", r.get_json()["user"]["email"])
+        self.assertNotIn("password", r.get_json()["user"])
+
+        # the user's existing session is signed out
+        self.assertEqual(401, user_client.get("/api/auth/me", headers=user_auth).status_code)
+        # old password fails, the reset one works
+        self.client.post("/api/auth/logout", json={})
+        self.assertEqual(401, self.post("/api/auth/login", {"email": "u@example.com", "password": "password-123"}).status_code)
+        self.sign_in("u@example.com", "reset-by-admin")
 
     def test_admin_token_still_opens_the_request_log(self):
         os.environ["ADMIN_TOKEN"] = "legacy-token"

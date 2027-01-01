@@ -245,6 +245,7 @@
           "<td><span class='pill" + (u.role === "admin" ? " admin" : "") + "'>" + esc(u.role) + "</span></td>" +
           "<td><span class='pill " + (u.status === "active" ? "active" : "disabled") + "'>" + esc(u.status) + "</span></td>" +
           "<td><div class='row-actions'>" +
+          "<button class='mini' data-reset-pw='" + u.id + "' data-email='" + esc(u.email) + "'>Reset password</button>" +
           (self ? "" :
             "<button class='mini' data-toggle-status='" + u.id + "' data-next='" + (u.status === "active" ? "disabled" : "active") + "'>" + (u.status === "active" ? "Disable" : "Enable") + "</button>" +
             "<button class='mini' data-toggle-role='" + u.id + "' data-next='" + (u.role === "admin" ? "user" : "admin") + "'>" + (u.role === "admin" ? "Make user" : "Make admin") + "</button>") +
@@ -263,6 +264,22 @@
       });
   });
   $("users").addEventListener("click", function (e) {
+    var reset = e.target.closest("button[data-reset-pw]");
+    if (reset) {
+      var email = reset.dataset.email;
+      var next = prompt("New password for " + email + " (at least 8 characters).\nTheir existing sessions will be signed out.");
+      if (next === null) return;
+      if (next.length < 8) { msg("userMsg", "Password must be at least 8 characters.", false); return; }
+      api("/api/admin/users/" + reset.dataset.resetPw, { method: "PATCH", body: { password: next } }).then(function (res) {
+        if (!res.ok) { msg("userMsg", res.data.error || "Could not reset the password.", false); return; }
+        msg("userMsg", "Password reset for " + email + ". They were signed out everywhere — send them the new password.", true);
+        if (me && res.data.user && res.data.user.id === me.id) {
+          // we just signed ourselves out; go and sign in with the new password
+          setTimeout(function () { location.href = "/login"; }, 1500);
+        }
+      });
+      return;
+    }
     var btn = e.target.closest("button[data-toggle-status], button[data-toggle-role]");
     if (!btn) return;
     var body = {}, id;

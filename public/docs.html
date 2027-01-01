@@ -186,10 +186,20 @@
         ends the session. With the token: <code>curl -H "Authorization: Bearer &lt;token&gt;" …/api/start</code>.</p>
     </div>
     <div class="ep">
+      <div class="ep-head"><span class="method post">POST</span> /api/auth/password <span class="tag">signed in</span></div>
+      <pre><code>curl -X POST https://icecash-renew.vercel.app/api/auth/password \
+  -H "Authorization: Bearer &lt;token&gt;" -H "Content-Type: application/json" \
+  -d '{"currentPassword":"…","newPassword":"at-least-8-chars"}'
+# -> { "ok": true, "token": "…" }   (new token; every other session of yours is signed out)</code></pre>
+      <p>Change your own password. You can also do it from the <a href="/login">sign-in page</a> once signed in.
+        Wrong current password or a new one under 8 characters gives <code>400</code>.</p>
+    </div>
+    <div class="ep">
       <div class="ep-head"><span class="method">ADMIN</span> /api/admin/users, /api/admin/invites <span class="tag">admin</span></div>
       <p>Signed-in admins manage accounts and invites on the <a href="/admin">admin page</a>, or over the API:
-        <code>GET/POST /api/admin/users</code>, <code>PATCH /api/admin/users/&lt;id&gt;</code> (<code>{status}</code>
-        or <code>{role}</code>), <code>GET/POST /api/admin/invites</code> (<code>{role, note, days}</code>),
+        <code>GET/POST /api/admin/users</code>, <code>PATCH /api/admin/users/&lt;id&gt;</code> (<code>{status}</code>,
+        <code>{role}</code> or <code>{password}</code> to reset that user's password — they are signed out
+        everywhere), <code>GET/POST /api/admin/invites</code> (<code>{role, note, days}</code>),
         <code>DELETE /api/admin/invites/&lt;code&gt;</code>. Disabling an account signs it out everywhere.</p>
     </div>
 
