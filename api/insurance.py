@@ -12,9 +12,13 @@ and the flow continues where it stopped.
     POST /api/start        {"vrn": "AFW5432"}          -> sessionId + masked mobile
     POST /api/verify-otp   {"sessionId", "otp"}        -> vehicle details
     POST /api/quote        {"sessionId", "type", "duration"} -> quote + amounts
-    POST /api/pay          {"sessionId", "method", "mobile"} -> payment response
     POST /api/flow         {"vrn", "otp", "type", "duration", ...}
                                                         -> whole flow in one call
+
+Every call except /api/health needs the API_KEY environment variable's value in
+the X-Api-Key header. Without API_KEY on the deployment those calls are refused.
+
+The API only quotes. It never starts a payment.
 
 Deploy on Vercel:
     vercel --prod
@@ -91,7 +95,6 @@ class IcecashSession:
         self.stage = "started"
         self.quote = None
         self.quote_amounts = []
-        self.payment = None
         self.created_at = time.time()
         self.updated_at = self.created_at
         # Audit trail of the outbound ICEcash requests (already redacted).
@@ -151,19 +154,10 @@ def _get_session(session_id):
 # Every outbound call to ICEcash goes through Client._request, which hands the
 # call to IcecashSession._record. Secrets never enter the log:
 #   Verify[OTP]       -> "****"  (the OTP is single-use; still not kept)
-#   Payment[Mobile]   -> "2637*****03" (first 4 + last 2 digits)
 # The log is only readable with the admin token (env ADMIN_TOKEN).
 
 SECRET_FIELDS = {"Verify[OTP]"}
-MOBILE_FIELDS = {"Payment[Mobile]"}
 ADMIN_TOKEN_ENV = "ADMIN_TOKEN"
-
-
-def _mask_mobile(value):
-    digits = re.sub(r"\s+", "", value or "")
-    if len(digits) <= 6:
-        return "*" * len(digits)
-    return digits[:4] + "*" * (len(digits) - 6) + digits[-2:]
 
 
 def redact_request(entry):
@@ -171,8 +165,6 @@ def redact_request(entry):
     for key, value in (entry.get("form") or {}).items():
         if key in SECRET_FIELDS:
             form[key] = "****"
-        elif key in MOBILE_FIELDS:
-            form[key] = _mask_mobile(value)
         else:
             form[key] = value
     out = dict(entry)
@@ -343,28 +335,6 @@ def step_quote(session, renewal_type, duration):
     return session
 
 
-def step_pay(session, method, mobile):
-    """process-payment. The wallet then asks the phone holder for a PIN."""
-    if session.stage != "quoted":
-        raise FlowError("Get a quote before paying (stage: %s)." % session.stage)
-
-    methods = {"ecocash", "icecash", "onemoney", "copynpay"}
-    method = (method or "").strip().lower()
-    if method not in methods:
-        raise FlowError("method must be one of: " + ", ".join(sorted(methods)))
-    if method != "copynpay" and not (mobile or "").strip():
-        raise FlowError("A mobile number is required for " + method + ".")
-
-    payload = {"Payment[PaymentMethod]": method}
-    if method != "copynpay":
-        payload["Payment[Mobile]"] = mobile.strip()
-    _, html = session.client.post("/mobi/insurance/process-payment", payload)
-    text = strip_tags(html)
-    session.payment = {"method": method, "message": text[:800]}
-    session.stage = "payment_submitted"
-    return session
-
-
 def _money(text):
     try:
         return float(re.sub(r"[^0-9.]", "", text))
@@ -454,6 +424,25 @@ def api_session_log(session_id):
     })
 
 
+# The admin endpoints check their own token.
+OPEN_ENDPOINTS = {"health", "api_sessions", "api_session_log", "_options", "static"}
+
+
+@app.before_request
+def _require_api_key():
+    """Each call can text a vehicle's owner, so only callers with the key get in."""
+    if request.method == "OPTIONS" or request.endpoint in OPEN_ENDPOINTS:
+        return None
+    expected = os.environ.get("API_KEY", "")
+    if not expected:
+        return _fail("The API is switched off. Set the API_KEY environment variable "
+                     "on the deployment.", 503)
+    supplied = request.headers.get("X-Api-Key", "")
+    if not hmac.compare_digest(supplied.encode(), expected.encode()):
+        return _fail("Send a valid API key in the X-Api-Key header.", 401)
+    return None
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "service": "icecash-insurance", "base": BASE})
@@ -495,32 +484,19 @@ def api_quote():
     return _ok(session, quote=session.quote_details)
 
 
-@app.post("/api/pay")
-def api_pay():
-    data = request.get_json(silent=True) or {}
-    session, error = _get_session(data.get("sessionId"))
-    if error:
-        return _fail(error[0], error[1])
-    try:
-        step_pay(session, data.get("method"), data.get("mobile"))
-    except FlowError as exc:
-        return _fail(exc.message, exc.status, **exc.extra)
-    return _ok(session, payment=session.payment)
-
-
 @app.post("/api/flow")
 def api_flow():
     """Whole flow in one call (for scripts/tests). No pause for the OTP."""
     data = request.get_json(silent=True) or {}
+    if data.get("pay"):
+        return _fail("This API does not take payments.")
     try:
         session = step_start(data.get("vrn"))
         step_verify_otp(session, data.get("otp"))
         step_quote(session, data.get("type"), data.get("duration"))
-        if data.get("pay"):
-            step_pay(session, data.get("method"), data.get("mobile"))
     except FlowError as exc:
         return _fail(exc.message, exc.status, **exc.extra)
-    return _ok(session, quote=session.quote_details, payment=session.payment)
+    return _ok(session, quote=session.quote_details)
 
 
 @app.errorhandler(404)
@@ -535,7 +511,7 @@ def not_found(_error):
 @app.after_request
 def _cors(response):
     response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Token, Authorization"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Api-Key, X-Admin-Token, Authorization"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     return response
 

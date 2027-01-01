@@ -34,10 +34,7 @@ HEADERS = {
     "Content-Type": "application/x-www-form-urlencoded",
     "Origin": BASE,
     "Referer": BASE + "/mobi/insurance",
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
-    ),
+    "User-Agent": "EseBills/1.0",
 }
 
 TAG_RE = re.compile(r"<[^>]+>")

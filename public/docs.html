@@ -119,6 +119,7 @@
     <ul>
       <li><a href="#overview">Overview</a></li>
       <li><a href="#base">Base URL</a></li>
+      <li><a href="#key">API key</a></li>
       <li><a href="#flow">The flow</a></li>
       <li><a href="#sessions">Sessions</a></li>
       <li><a href="#errors">Errors</a></li>
@@ -130,13 +131,11 @@
       <li><a href="#start">POST /api/start</a></li>
       <li><a href="#verify-otp">POST /api/verify-otp</a></li>
       <li><a href="#quote">POST /api/quote</a></li>
-      <li><a href="#pay">POST /api/pay</a></li>
       <li><a href="#flow-all">POST /api/flow</a></li>
     </ul>
     <h4>Reference</h4>
     <ul>
       <li><a href="#types">Renewal types</a></li>
-      <li><a href="#methods">Payment methods</a></li>
       <li><a href="#local">Run locally</a></li>
     </ul>
   </aside>
@@ -149,7 +148,7 @@
     <p>
       The API wraps the ICEcash consumer flow at <code>https://core-api.icecash.mobi/mobi/insurance</code>:
       check a vehicle registration, send a one-time code to the registered mobile, verify it,
-      fetch a renewal quote, and start the payment. Every response is JSON.
+      and fetch a renewal quote. It never starts a payment. Every response is JSON.
     </p>
     <p>
       The flow is stateful because it pauses for the OTP. <code>/api/start</code> returns a
@@ -161,14 +160,18 @@
     <pre><code>https://icecash-renew.vercel.app</code></pre>
     <p>All endpoints are under <code>/api/</code> and take <code>Content-Type: application/json</code>.</p>
 
+    <h2 id="key">API key</h2>
+    <p>Every endpoint except <code>/api/health</code> and the admin ones needs the key in the
+      <code>X-Api-Key</code> header. It is the value of the <code>API_KEY</code> environment variable
+      on the deployment. Keep it on a server, never in a web page or an app.</p>
+
     <h2 id="flow">The flow</h2>
     <pre><code>POST /api/start        {vrn}                     -> sessionId, maskedMobile, vehicle
 POST /api/verify-otp   {sessionId, otp}          -> vehicleDetails
-POST /api/quote        {sessionId, type, duration} -> quote {items, total, otherCharges}
-POST /api/pay          {sessionId, method, mobile} -> payment {method, message}</code></pre>
+POST /api/quote        {sessionId, type, duration} -> quote {items, total, otherCharges}</code></pre>
     <p>
       The stages are <code>awaiting_otp</code> → <code>quoted_ready</code> →
-      <code>quoted</code> → <code>payment_submitted</code>. Each endpoint checks the stage and
+      <code>quoted</code>. Each endpoint checks the stage and
       returns a <code>400</code> if you call it out of order.
     </p>
 
@@ -185,10 +188,12 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
       <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
       <tbody>
         <tr><td><span class="s err">400</span></td><td>Bad input or a step called out of order</td></tr>
+        <tr><td><span class="s err">401</span></td><td>Missing or wrong API key</td></tr>
         <tr><td><span class="s err">404</span></td><td>Unknown or expired session — start again</td></tr>
         <tr><td><span class="s err">410</span></td><td>Session timed out (15 minutes)</td></tr>
         <tr><td><span class="s err">422</span></td><td>VRN not accepted, or OTP rejected / expired</td></tr>
         <tr><td><span class="s err">502</span></td><td>Unexpected response from ICEcash</td></tr>
+        <tr><td><span class="s err">503</span></td><td>No <code>API_KEY</code> is set on the deployment</td></tr>
       </tbody>
     </table>
 
@@ -218,6 +223,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
           </tbody>
         </table>
         <pre><code>curl -X POST https://icecash-renew.vercel.app/api/start \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"vrn":"AFW5432"}'</code></pre>
         <pre><code>{
@@ -247,6 +253,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
           </tbody>
         </table>
         <pre><code>curl -X POST https://icecash-renew.vercel.app/api/verify-otp \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"sessionId":"&lt;id&gt;","otp":"A1B2"}'</code></pre>
         <pre><code>{
@@ -279,6 +286,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
           </tbody>
         </table>
         <pre><code>curl -X POST https://icecash-renew.vercel.app/api/quote \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"sessionId":"&lt;id&gt;","type":2,"duration":4}'</code></pre>
         <pre><code>{
@@ -301,34 +309,6 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
       </div>
     </div>
 
-    <h2 id="pay">POST /api/pay</h2>
-    <div class="ep">
-      <div class="ep-head"><span class="method">POST</span> /api/pay <span class="tag">needs session</span></div>
-      <div class="ep-body">
-        <p>Starts the payment. The wallet then prompts the phone holder for a PIN; the response carries the message ICEcash returned.</p>
-        <table>
-          <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td><code>sessionId</code></td><td>string</td><td>From <code>/api/start</code></td></tr>
-            <tr><td><code>method</code></td><td>string</td><td><code>ecocash</code>, <code>icecash</code>, <code>onemoney</code>, <code>copynpay</code></td></tr>
-            <tr><td><code>mobile</code></td><td>string</td><td>Wallet number. Required unless <code>method</code> is <code>copynpay</code>.</td></tr>
-          </tbody>
-        </table>
-        <pre><code>curl -X POST https://icecash-renew.vercel.app/api/pay \
-  -H "Content-Type: application/json" \
-  -d '{"sessionId":"&lt;id&gt;","method":"ecocash","mobile":"0771234567"}'</code></pre>
-        <pre><code>{
-  "sessionId": "…",
-  "stage": "payment_submitted",
-  "payment": {
-    "method": "ecocash",
-    "message": "Payment request sent to 0771234567. Enter your PIN on your phone."
-  }
-}</code></pre>
-        <div class="status"><span class="s ok">200</span><span class="s err">400 bad method / missing mobile / stage</span><span class="s err">404 unknown session</span></div>
-      </div>
-    </div>
-
     <h2 id="flow-all">POST /api/flow</h2>
     <div class="ep">
       <div class="ep-head"><span class="method">POST</span> /api/flow <span class="tag">one call</span></div>
@@ -341,14 +321,12 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
             <tr><td><code>otp</code></td><td>string</td><td>4 alphanumeric characters, uppercase (you must obtain it yourself)</td></tr>
             <tr><td><code>type</code></td><td>int</td><td>1–5</td></tr>
             <tr><td><code>duration</code></td><td>int</td><td>4–12</td></tr>
-            <tr><td><code>pay</code></td><td>bool</td><td>Optional — include the payment step</td></tr>
-            <tr><td><code>method</code></td><td>string</td><td>Required if <code>pay</code></td></tr>
-            <tr><td><code>mobile</code></td><td>string</td><td>Required if <code>pay</code> and not <code>copynpay</code></td></tr>
           </tbody>
         </table>
         <pre><code>curl -X POST https://icecash-renew.vercel.app/api/flow \
+  -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"vrn":"AFW5432","otp":"A1B2","type":2,"duration":4,"pay":true,"method":"ecocash","mobile":"0771234567"}'</code></pre>
+  -d '{"vrn":"AFW5432","otp":"A1B2","type":2,"duration":4}'</code></pre>
         <div class="status"><span class="s ok">200</span><span class="s err">400 / 422 / 502 as above</span></div>
       </div>
     </div>
@@ -365,17 +343,6 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
       </tbody>
     </table>
 
-    <h2 id="methods">Payment methods</h2>
-    <table>
-      <thead><tr><th>Method</th><th>Mobile required</th></tr></thead>
-      <tbody>
-        <tr><td><code>ecocash</code></td><td>Yes</td></tr>
-        <tr><td><code>icecash</code></td><td>Yes</td></tr>
-        <tr><td><code>onemoney</code></td><td>Yes</td></tr>
-        <tr><td><code>copynpay</code></td><td>No</td></tr>
-      </tbody>
-    </table>
-
     <h2 id="request-log">Request log (admin)</h2>
     <p>Every outbound call the API makes to ICEcash is recorded per session — method, path,
       form fields, HTTP status, final URL and response size — so you can see exactly what was
@@ -389,7 +356,7 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
       <pre><code>{
   "sessionId": "258856d3…",
   "vrn": "AFW5432",
-  "stage": "payment_submitted",
+  "stage": "quoted",
   "requests": [
     { "at": "2027-01-01T08:23:45Z", "method": "POST", "path": "/mobi/insurance/verify-vehicle",
       "form": { "Verify[VRN]": "AFW5432" }, "status": 200, "bytes": 37, "error": null },
@@ -397,23 +364,20 @@ POST /api/pay          {sessionId, method, mobile} -> payment {method, message}<
     { "at": "…", "method": "POST", "path": "/mobi/insurance/verify-otp",
       "form": { "Verify[OTP]": "****" }, … },
     { "at": "…", "method": "POST", "path": "/mobi/insurance/confirm-quote",
-      "form": { "Quote[Type]": "3", "Quote[Duration]": "4" }, … },
-    { "at": "…", "method": "POST", "path": "/mobi/insurance/process-payment",
-      "form": { "Payment[PaymentMethod]": "ecocash", "Payment[Mobile]": "0771****03" }, … }
+      "form": { "Quote[Type]": "3", "Quote[Duration]": "4" }, … }
   ]
 }</code></pre>
       <p><code>GET /api/sessions</code> (same auth) lists the live sessions with their request counts.
         In the homepage playground, unlock the <em>Request log</em> tab with the admin token to see
         the same trail for the session you are using.</p>
-      <p><strong>Redaction:</strong> the OTP is always stored as <code>****</code> and the payment
-        mobile as <code>0771****03</code> (first 4 and last 2 digits). Response bodies are never
+      <p><strong>Redaction:</strong> the OTP is always stored as <code>****</code>. Response bodies are never
         stored, only their size. Without <code>ADMIN_TOKEN</code> set, the endpoints return
         <code>403</code>; with a wrong or missing token, <code>401</code>.</p>
     </div>
 
     <h2 id="local">Run locally</h2>
     <pre><code>pip install flask
-flask --app api.insurance run --port 5000
+API_KEY=dev flask --app api.insurance run --port 5000
 
 # then
 curl http://localhost:5000/api/health</code></pre>
